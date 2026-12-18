@@ -1,0 +1,23 @@
+@baseUrl = http://localhost:5172
+@adminToken = REPLACE_WITH_AN_ADMIN_OR_HR_JWT
+@employeeToken = REPLACE_WITH_AN_EMPLOYEE_JWT
+
+### List audit events with pagination, search, date filters, and sorting
+GET {{baseUrl}}/api/AuditLogs?page=1&pageSize=20&sort=newest&search=employee&fromDate=2026-01-01T00:00:00Z&toDate=2026-12-31T23:59:59Z
+Authorization: Bearer {{adminToken}}
+
+### Filter by user, action, and entity
+GET {{baseUrl}}/api/AuditLogs?page=1&pageSize=20&userId=USER_ID&action=Updated&entityName=Employee
+Authorization: Bearer {{adminToken}}
+
+### Get one audit event
+GET {{baseUrl}}/api/AuditLogs/1
+Authorization: Bearer {{adminToken}}
+
+### Get available filter values
+GET {{baseUrl}}/api/AuditLogs/filters
+Authorization: Bearer {{adminToken}}
+
+### Employees without the Admin or HR role should receive 403
+GET {{baseUrl}}/api/AuditLogs
+Authorization: Bearer {{employeeToken}}

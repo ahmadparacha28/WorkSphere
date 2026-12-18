@@ -1,0 +1,387 @@
+.audit-page {
+  width: 100%;
+}
+
+.audit-heading,
+.audit-toolbar,
+.audit-pagination,
+.audit-pagination > div {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+}
+
+.audit-heading {
+  margin-bottom: 22px;
+}
+
+.audit-heading h2 {
+  margin: 0;
+  color: #20283b;
+  font-size: 22px;
+}
+
+.audit-heading p {
+  margin-top: 7px;
+  color: #8991a2;
+  font-size: 13px;
+}
+
+.audit-sort,
+.audit-date-filter {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  color: #747d90;
+  font-size: 12px;
+}
+
+.audit-toolbar {
+  flex-wrap: wrap;
+  justify-content: flex-start;
+  margin-bottom: 18px;
+}
+
+.audit-toolbar select,
+.audit-sort select,
+.audit-date-filter input {
+  min-height: 40px;
+  padding: 9px 11px;
+  border: 1px solid #e5e8ef;
+  border-radius: 8px;
+  background: #fff;
+  color: #596273;
+  font-size: 12px;
+}
+
+.audit-search {
+  display: flex;
+  align-items: center;
+  gap: 9px;
+  width: min(290px, 100%);
+  min-height: 40px;
+  padding: 0 11px;
+  border: 1px solid #e5e8ef;
+  border-radius: 8px;
+  background: #fff;
+  color: #8991a2;
+}
+
+.audit-search input {
+  width: 100%;
+  min-width: 0;
+  border: 0;
+  outline: 0;
+  background: transparent;
+  font-size: 12px;
+}
+
+.audit-date-filter {
+  gap: 6px;
+}
+
+.audit-date-filter input {
+  width: 145px;
+}
+
+.audit-error {
+  margin-bottom: 15px;
+  padding: 12px 15px;
+  border: 1px solid #ffdada;
+  border-radius: 8px;
+  background: #fff0f0;
+  color: #c62828;
+  font-size: 13px;
+}
+
+.audit-table-card {
+  overflow: hidden;
+  border: 1px solid #edf0f5;
+  border-radius: 12px;
+  background: #fff;
+}
+
+.audit-table-scroll {
+  overflow-x: auto;
+}
+
+.audit-table {
+  width: 100%;
+  min-width: 900px;
+  border-collapse: collapse;
+  text-align: left;
+}
+
+.audit-table th {
+  padding: 14px 13px;
+  background: #f8f9fc;
+  color: #8991a2;
+  font-size: 10px;
+  letter-spacing: 0.4px;
+  text-transform: uppercase;
+  white-space: nowrap;
+}
+
+.audit-table td {
+  padding: 13px;
+  border-top: 1px solid #edf0f5;
+  color: #596273;
+  font-size: 12px;
+  vertical-align: middle;
+}
+
+.audit-table tbody tr:hover {
+  background: #fafbff;
+}
+
+.audit-table td strong,
+.audit-table td small {
+  display: block;
+}
+
+.audit-table td strong {
+  color: #30394d;
+}
+
+.audit-table td small {
+  margin-top: 3px;
+  color: #8991a2;
+}
+
+.audit-description {
+  max-width: 270px;
+}
+
+.audit-action {
+  display: inline-flex;
+  padding: 5px 9px;
+  border-radius: 20px;
+  background: #eef0ff;
+  color: #4f46e5;
+  font-size: 10px;
+  font-weight: 600;
+}
+
+.audit-action.deleted,
+.audit-action.rejected {
+  background: #fff0f0;
+  color: #c53030;
+}
+
+.audit-action.approved,
+.audit-action.created,
+.audit-action.login {
+  background: #e2f8ec;
+  color: #21834d;
+}
+
+.audit-details-button,
+.audit-modal header button {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 34px;
+  height: 34px;
+  border: 0;
+  border-radius: 7px;
+  background: #eef0ff;
+  color: #4f46e5;
+  cursor: pointer;
+}
+
+.audit-empty {
+  display: grid;
+  min-height: 220px;
+  place-items: center;
+  padding: 25px;
+  color: #8991a2;
+  font-size: 13px;
+}
+
+.audit-pagination {
+  min-height: 58px;
+  padding: 12px 15px;
+  border-top: 1px solid #edf0f5;
+  color: #8991a2;
+  font-size: 12px;
+}
+
+.audit-pagination > div {
+  gap: 10px;
+}
+
+.audit-pagination button {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  padding: 7px 9px;
+  border: 1px solid #e5e8ef;
+  border-radius: 7px;
+  background: white;
+  color: #4f46e5;
+  cursor: pointer;
+  font-size: 11px;
+}
+
+.audit-pagination button:disabled {
+  cursor: not-allowed;
+  opacity: 0.45;
+}
+
+.audit-modal-overlay {
+  position: fixed;
+  inset: 0;
+  z-index: 300;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  overflow-y: auto;
+  padding: 20px;
+  background: rgba(20, 25, 40, 0.55);
+}
+
+.audit-modal {
+  width: min(760px, 100%);
+  max-height: 90vh;
+  overflow-y: auto;
+  padding: 24px;
+  border-radius: 14px;
+  background: white;
+}
+
+.audit-modal > header {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 12px;
+  margin-bottom: 22px;
+}
+
+.audit-modal header h2 {
+  margin: 0;
+  color: #20283b;
+  font-size: 20px;
+}
+
+.audit-modal header p {
+  margin-top: 6px;
+  color: #8991a2;
+  font-size: 12px;
+}
+
+.audit-detail-meta {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 14px;
+  margin: 0 0 22px;
+}
+
+.audit-detail-meta div {
+  min-width: 0;
+}
+
+.audit-detail-meta dt,
+.audit-detail-values h3 {
+  margin-bottom: 5px;
+  color: #8991a2;
+  font-size: 11px;
+  font-weight: 600;
+}
+
+.audit-detail-meta dd {
+  overflow-wrap: anywhere;
+  color: #30394d;
+  font-size: 12px;
+}
+
+.audit-detail-columns {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 14px;
+}
+
+.audit-detail-values {
+  min-width: 0;
+  padding: 14px;
+  border: 1px solid #edf0f5;
+  border-radius: 9px;
+  background: #fbfcff;
+}
+
+.audit-detail-values h3 {
+  margin: 0 0 10px;
+  color: #4f46e5;
+  font-size: 12px;
+}
+
+.audit-detail-values p {
+  color: #8991a2;
+  font-size: 12px;
+}
+
+.audit-detail-values dl {
+  display: grid;
+  gap: 10px;
+}
+
+.audit-detail-values dl > div {
+  display: flex;
+  justify-content: space-between;
+  gap: 10px;
+  border-bottom: 1px solid #edf0f5;
+  padding-bottom: 8px;
+}
+
+.audit-detail-values dt {
+  color: #747d90;
+  font-size: 11px;
+}
+
+.audit-detail-values dd {
+  overflow-wrap: anywhere;
+  color: #30394d;
+  font-size: 11px;
+  text-align: right;
+}
+
+.visually-hidden {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip: rect(0, 0, 0, 0);
+  white-space: nowrap;
+  clip-path: inset(50%);
+}
+
+@media (max-width: 750px) {
+  .audit-heading {
+    align-items: flex-start;
+    flex-direction: column;
+  }
+
+  .audit-pagination {
+    align-items: flex-start;
+    flex-direction: column;
+  }
+
+  .audit-pagination > div {
+    width: 100%;
+    justify-content: space-between;
+  }
+
+  .audit-detail-meta {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+
+@media (max-width: 520px) {
+  .audit-detail-columns {
+    grid-template-columns: 1fr;
+  }
+
+  .audit-modal {
+    padding: 17px;
+  }
+}

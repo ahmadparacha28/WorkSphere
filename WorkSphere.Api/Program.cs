@@ -13,6 +13,7 @@ var builder = WebApplication.CreateBuilder(args);
 
 builder.Services.AddControllers();
 builder.Services.AddEndpointsApiExplorer();
+builder.Services.AddHttpContextAccessor();
 
 builder.Services.AddSwaggerGen(options =>
 {
@@ -89,6 +90,8 @@ builder.Services.AddCors(options =>
 });
 
 builder.Services.AddScoped<NotificationService>();
+builder.Services.AddScoped<IAuditLogService, AuditLogService>();
+builder.Services.AddScoped<IExpenseWorkflowService, ExpenseWorkflowService>();
 
 var app = builder.Build();
 
@@ -103,7 +106,7 @@ using (var scope = app.Services.CreateScope())
     var configuration = services.GetRequiredService<IConfiguration>();
 
     // Create roles.
-    string[] roles = { "Admin", "HR", "Employee" };
+    string[] roles = { "Admin", "HR", "Finance", "Employee" };
 
     foreach (var role in roles)
     {

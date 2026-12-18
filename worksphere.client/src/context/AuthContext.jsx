@@ -28,10 +28,18 @@ export function AuthProvider({ children }) {
     return loggedInUser;
   };
 
-  const logout = () => {
-    localStorage.removeItem("worksphere_token");
-    localStorage.removeItem("worksphere_user");
-    setUser(null);
+  const logout = async () => {
+    try {
+      if (localStorage.getItem("worksphere_token")) {
+        await api.post("/Auth/logout");
+      }
+    } catch (error) {
+      console.error("Logout audit request failed:", error);
+    } finally {
+      localStorage.removeItem("worksphere_token");
+      localStorage.removeItem("worksphere_user");
+      setUser(null);
+    }
   };
 
   return (

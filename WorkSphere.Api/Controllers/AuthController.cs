@@ -7,6 +7,8 @@ using Microsoft.AspNetCore.Mvc;
 using Microsoft.IdentityModel.Tokens;
 using WorkSphere.Api.DTOs;
 using WorkSphere.Api.Models;
+using WorkSphere.Api.Services;
+using Microsoft.AspNetCore.Authorization;
 
 namespace WorkSphere.Api.Controllers;
 
@@ -16,13 +18,16 @@ public class AuthController : ControllerBase
 {
     private readonly UserManager<ApplicationUser> _userManager;
     private readonly IConfiguration _configuration;
+    private readonly IAuditLogService _auditLogService;
 
     public AuthController(
         UserManager<ApplicationUser> userManager,
-        IConfiguration configuration)
+        IConfiguration configuration,
+        IAuditLogService auditLogService)
     {
         _userManager = userManager;
         _configuration = configuration;
+        _auditLogService = auditLogService;
     }
 
     // POST: api/Auth/register
@@ -72,7 +77,9 @@ public class AuthController : ControllerBase
 
     // POST: api/Auth/login
     [HttpPost("login")]
-    public async Task<IActionResult> Login(LoginDto dto)
+    public async Task<IActionResult> Login(
+        LoginDto dto,
+        CancellationToken cancellationToken)
     {
         var user = await _userManager.FindByEmailAsync(dto.Email);
 
@@ -127,6 +134,14 @@ public class AuthController : ControllerBase
             signingCredentials: credentials
         );
 
+        await _auditLogService.RecordAuthenticationEventAsync(
+            user.Id,
+            user.FullName,
+            roles,
+            "Login",
+            HttpContext.Connection.RemoteIpAddress?.ToString(),
+            cancellationToken);
+
         return Ok(new
         {
             Message = "Login successful.",
@@ -140,5 +155,21 @@ public class AuthController : ControllerBase
                 Roles = roles
             }
         });
+    }
+
+    // POST: api/Auth/logout
+    [Authorize]
+    [HttpPost("logout")]
+    public async Task<IActionResult> Logout(CancellationToken cancellationToken)
+    {
+        await _auditLogService.RecordAuthenticationEventAsync(
+            User.FindFirst(ClaimTypes.NameIdentifier)?.Value,
+            User.FindFirst(ClaimTypes.Name)?.Value ?? User.Identity?.Name,
+            User.FindAll(ClaimTypes.Role).Select(claim => claim.Value),
+            "Logout",
+            HttpContext.Connection.RemoteIpAddress?.ToString(),
+            cancellationToken);
+
+        return Ok(new { Message = "Logout recorded successfully." });
     }
 }

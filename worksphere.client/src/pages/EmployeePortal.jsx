@@ -11,7 +11,8 @@ import {
   RefreshCw,
   Trash2,
   Wallet,
-  Award
+  Award,
+  ReceiptText
 } from "lucide-react";
 
 import { useAuth } from "../context/AuthContext";
@@ -22,6 +23,7 @@ import NotificationBell from "../components/NotificationBell";
 import EmployeeAttendance from "./EmployeeAttendance";
 import EmployeePayslips from "./EmployeePayslips";
 import EmployeePerformance from "./EmployeePerformance";
+import EmployeeExpenses from "./EmployeeExpenses";
 
 const today = () => {
   const date = new Date();
@@ -330,6 +332,18 @@ function EmployeePortal() {
         </button>
 
         <button
+          className={activeTab === "Expenses" ? "active" : ""}
+          onClick={() => {
+            setActiveTab("Expenses");
+            setError("");
+            setNotice("");
+          }}
+        >
+          <ReceiptText size={17} />
+          My Expenses
+        </button>
+
+        <button
           className={activeTab === "Performance" ? "active" : ""}
           onClick={() => {
             setActiveTab("Performance");
@@ -367,6 +381,10 @@ function EmployeePortal() {
 
         {activeTab === "Payslips" && (
           <EmployeePayslips />
+        )}
+
+        {activeTab === "Expenses" && (
+          <EmployeeExpenses />
         )}
 
         {activeTab === "Performance" && (

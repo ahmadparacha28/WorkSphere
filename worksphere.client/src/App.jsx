@@ -15,7 +15,9 @@ import {
   Wallet,
   ClipboardCheck,
   BriefcaseBusiness,
-  UserRoundPlus
+  UserRoundPlus,
+  ClipboardList,
+  ReceiptText
 } from "lucide-react";
 
 import { useAuth } from "./context/AuthContext";
@@ -34,6 +36,8 @@ import Performance from "./pages/Performance";
 import Recruitment from "./pages/Recruitment";
 import CareerPortal from "./pages/CareerPortal";
 import OnboardingOffboarding from "./pages/OnboardingOffboarding";
+import AuditLogs from "./pages/AuditLogs";
+import ExpenseManagement from "./pages/ExpenseManagement";
 
 import "./App.css";
 
@@ -49,6 +53,8 @@ const navigation = [
   { name: "Performance Management", icon: ClipboardCheck },
   { name: "Recruitment Management", icon: BriefcaseBusiness },
   { name: "Onboarding & Offboarding", icon: UserRoundPlus },
+  { name: "Expense Management", icon: ReceiptText },
+  { name: "Audit Logs", icon: ClipboardList },
   { name: "Settings", icon: Settings }
 ];
 
@@ -69,6 +75,9 @@ function App() {
   }
 
   const roles = user.roles || [];
+  const canViewAuditLogs = roles.some(role =>
+    ["admin", "hr"].includes(role.toLowerCase())
+  );
 
   const isEmployee =
     roles.some(role => role.toLowerCase() === "employee") &&
@@ -120,6 +129,12 @@ function App() {
       case "Onboarding & Offboarding":
         return <OnboardingOffboarding />;
 
+      case "Expense Management":
+        return <ExpenseManagement />;
+
+      case "Audit Logs":
+        return canViewAuditLogs ? <AuditLogs /> : <Dashboard />;
+
       case "Settings":
         return (
           <div className="ws-placeholder">
@@ -170,25 +185,27 @@ function App() {
         <div className="ws-nav-heading">MAIN MENU</div>
 
         <nav className="ws-navigation">
-          {navigation.map(item => {
-            const Icon = item.icon;
+          {navigation
+            .filter(item => item.name !== "Audit Logs" || canViewAuditLogs)
+            .map(item => {
+              const Icon = item.icon;
 
-            return (
-              <button
-                key={item.name}
-                className={`ws-nav-item ${
-                  activePage === item.name ? "active" : ""
-                }`}
-                onClick={() => {
-                  setActivePage(item.name);
-                  setSidebarOpen(false);
-                }}
-              >
-                <Icon size={19} />
-                <span>{item.name}</span>
-              </button>
-            );
-          })}
+              return (
+                <button
+                  key={item.name}
+                  className={`ws-nav-item ${
+                    activePage === item.name ? "active" : ""
+                  }`}
+                  onClick={() => {
+                    setActivePage(item.name);
+                    setSidebarOpen(false);
+                  }}
+                >
+                  <Icon size={19} />
+                  <span>{item.name}</span>
+                </button>
+              );
+            })}
         </nav>
 
         <div className="ws-sidebar-bottom">

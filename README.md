@@ -85,6 +85,23 @@ The application is built using **ASP.NET Core Web API, React, Entity Framework C
 - Unread notification counter.
 - Mark individual or all notifications as read.
 
+### 13. Advanced Audit Logs
+- Record successful authentication events and persisted changes across HR modules.
+- Filter audit history by user, action, entity, search text, and date range.
+- Review before/after values for selected non-sensitive fields.
+- Restrict audit history access to Admin and HR roles.
+
+### 14. Expense Management and Reimbursement
+- Submit, edit, resubmit, track, and cancel employee expense claims.
+- Upload authorized PDF, JPG, JPEG, and PNG receipt files.
+- Use category receipt requirements and optional maximum amounts.
+- Route claims through Admin/HR review, with rejection and information-request workflows.
+- Record reimbursement payments as full or partial payments.
+- Restrict payment processing to Admin and Finance roles.
+- Generate monthly, department, category, and employee expense reports.
+- Export expense report data as CSV.
+- Integrate expense notifications and audit history with existing WorkSphere services.
+
 ## Screenshots
 
 ### Application Overview
@@ -199,6 +216,14 @@ WorkSphere/
 └── README.md
 ```
 
+Audit log data is written to the `AuditLogs` table through the existing
+`AppDbContext` save flow and is committed with the domain changes it describes.
+The API is read-only for clients (`GET /api/AuditLogs`, `GET
+/api/AuditLogs/{id}`, and `GET /api/AuditLogs/filters`) and requires an Admin or
+HR JWT role. Sensitive fields such as employee contact and compensation data,
+candidate details, review comments, and payroll amounts are excluded from
+before/after snapshots.
+
 ## Getting Started
 
 ### Prerequisites
@@ -310,6 +335,57 @@ Open:
 
 ```text
 http://localhost:5173
+```
+
+## Expense Management
+
+### Roles
+- **Employee:** Create drafts, submit expenses, upload receipts, view own claims, resubmit information requests, and cancel eligible claims.
+- **HR/Admin:** Review submitted claims, approve or reject claims, request additional information, and view reports.
+- **Finance/Admin:** View approved reimbursements, record full or partial payments, and view reimbursement history.
+
+### Expense Lifecycle
+`Draft -> Submitted -> UnderReview -> Approved -> PaymentPending -> PartiallyPaid/Paid`
+
+Employees may also move eligible claims to `MoreInformationRequired`, `Cancelled`, or `Rejected`.
+Status transitions are validated centrally by `ExpenseWorkflowService`; only approved claims can receive reimbursement payments.
+
+### Receipt Storage
+Configure receipt uploads in `appsettings.json` or environment-specific configuration:
+
+```json
+"FileUpload": {
+  "ExpenseFolder": "App_Data/ExpenseReceipts",
+  "ExpenseMaxFileSizeMB": 5
+}
+```
+
+Receipt files must be PDF, JPG, JPEG, or PNG. The API verifies file signatures and serves files through authorized download endpoints.
+
+### Expense API Areas
+- Expense CRUD and submission: `/api/Expense`
+- Categories: `/api/Expense/categories`
+- Approval queue and history: `/api/Expense/approvals`, `/api/Expense/{id}/approval-history`
+- Approval actions: `/api/Expense/{id}/approve`, `/api/Expense/{id}/reject`, `/api/Expense/{id}/request-info`
+- Attachments: `/api/Expense/{id}/attachments`, `/api/Expense/attachments/{attachmentId}`
+- Payments: `/api/Expense/payments`, `/api/Expense/{id}/payments`
+- Reports: `/api/Expense/reports/summary`, `/monthly`, `/department`, `/category`, `/employee`
+- CSV export: `/api/Expense/reports/export/csv`
+
+### Database Migration
+The expense migration is stored at `WorkSphere.Api/Migrations/20261218141830_AddExpenseManagement.cs`.
+It creates expense, category, attachment, approval, and payment tables, indexes, restricted financial relationships, and default categories.
+Do not apply a migration to the production database until it has been reviewed and approved.
+
+### Testing
+
+Backend workflow tests are located in `WorkSphere.Api.Tests` and cover status transitions, editable states, and payment balance rules.
+
+```bash
+dotnet restore
+dotnet test C:\WorkSphere\WorkSphere.Api.Tests\WorkSphere.Api.Tests.csproj
+dotnet build C:\WorkSphere\WorkSphere.Api\WorkSphere.Api.csproj
+npm run build --prefix C:\WorkSphere\worksphere.client
 ```
 
 ## Security Notes
