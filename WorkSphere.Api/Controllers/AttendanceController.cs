@@ -3,9 +3,12 @@ using System.Text;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.EntityFrameworkCore;
+using Microsoft.Extensions.Options;
+using WorkSphere.Api.Configuration;
 using WorkSphere.Api.Data;
 using WorkSphere.Api.DTOs;
 using WorkSphere.Api.Models;
+using WorkSphere.Api.Services;
 
 namespace WorkSphere.Api.Controllers;
 
@@ -15,10 +18,17 @@ namespace WorkSphere.Api.Controllers;
 public class AttendanceController : ControllerBase
 {
     private readonly AppDbContext _context;
+    private readonly IShiftAttendanceService _shiftAttendance;
+    private readonly ShiftSchedulingOptions _schedulingOptions;
 
-    public AttendanceController(AppDbContext context)
+    public AttendanceController(
+        AppDbContext context,
+        IShiftAttendanceService shiftAttendance,
+        IOptions<ShiftSchedulingOptions> schedulingOptions)
     {
         _context = context;
+        _shiftAttendance = shiftAttendance;
+        _schedulingOptions = schedulingOptions.Value;
     }
 
     private static readonly TimeZoneInfo PakistanTimeZone =
@@ -368,7 +378,12 @@ public class AttendanceController : ControllerBase
         if (existing != null)
             return BadRequest("You have already checked in today.");
 
-        var status = GetAttendanceStatus(utcNow);
+        var status = await _shiftAttendance.DetermineCheckInStatusAsync(
+            employeeId,
+            today,
+            utcNow,
+            ShiftStart,
+            GracePeriod);
 
         var attendance = new Attendance
         {
@@ -381,6 +396,8 @@ public class AttendanceController : ControllerBase
 
         _context.Attendances.Add(attendance);
         await _context.SaveChangesAsync();
+
+        await _shiftAttendance.MarkShiftInProgressIfScheduledAsync(employeeId, today);
 
         return Ok(new
         {
@@ -409,11 +426,33 @@ public class AttendanceController : ControllerBase
             .FirstOrDefaultAsync(a =>
                 a.EmployeeId == employeeId && a.Date == today);
 
+        // Support overnight shifts crossing midnight by checking yesterday's open check-in
+        if (attendance == null)
+        {
+            var yesterday = today.AddDays(-1);
+            var openOvernight = await _context.Attendances
+                .FirstOrDefaultAsync(a =>
+                    a.EmployeeId == employeeId &&
+                    a.Date == yesterday &&
+                    a.CheckIn != null &&
+                    a.CheckOut == null);
+
+            if (openOvernight != null)
+            {
+                var window = TimeSpan.FromHours(Math.Max(1, _schedulingOptions.OvernightCheckoutWindowHours));
+                var elapsed = utcNow - DateTime.SpecifyKind(openOvernight.CheckIn!.Value, DateTimeKind.Utc);
+                if (elapsed >= TimeSpan.Zero && elapsed <= window)
+                {
+                    attendance = openOvernight;
+                }
+            }
+        }
+
         if (attendance == null)
             return BadRequest("You must check in before checking out.");
 
         if (attendance.CheckOut.HasValue)
-            return BadRequest("You have already checked out today.");
+            return BadRequest("You have already checked out for this shift.");
 
         if (attendance.CheckIn.HasValue &&
             utcNow < attendance.CheckIn.Value)
@@ -422,10 +461,13 @@ public class AttendanceController : ControllerBase
         attendance.CheckOut = utcNow;
         await _context.SaveChangesAsync();
 
+        await _shiftAttendance.MarkShiftCompletedIfInProgressAsync(employeeId, attendance.Date);
+
         return Ok(new
         {
             Message = "Check-out successful.",
             attendance.Id,
+            attendance.Date,
             attendance.CheckOut
         });
     }
@@ -602,8 +644,39 @@ public class AttendanceController : ControllerBase
             .Select(a => a.EmployeeId)
             .ToListAsync()).ToHashSet();
 
+        var approvedLeaveIds = (await _context.LeaveRequests
+            .Where(l =>
+                l.Status == "Approved" &&
+                l.StartDate <= selectedDate &&
+                l.EndDate >= selectedDate)
+            .Select(l => l.EmployeeId)
+            .ToListAsync()).ToHashSet();
+
+        var shiftsForDate = await _context.ShiftAssignments
+            .Where(s =>
+                s.ShiftDate == selectedDate &&
+                s.Status != ShiftAssignmentStatus.Cancelled)
+            .ToListAsync();
+
+        var hasAnyShifts = shiftsForDate.Count > 0;
+        var nowLocal = GetPakistanTime();
+        var shiftLookup = shiftsForDate
+            .GroupBy(s => s.EmployeeId)
+            .ToDictionary(g => g.Key, g => g.OrderByDescending(x => x.ScheduledEnd).First());
+
         var absentRecords = employees
             .Where(id => !existingIds.Contains(id))
+            .Where(id => !approvedLeaveIds.Contains(id))
+            .Where(id =>
+            {
+                if (!hasAnyShifts)
+                    return true; // Preserve legacy behavior when no shifts are scheduled
+
+                if (!shiftLookup.TryGetValue(id, out var shift))
+                    return false; // Rest day — not scheduled
+
+                return nowLocal > shift.ScheduledEnd; // Do not mark absent before shift window ends
+            })
             .Select(id => new Attendance
             {
                 EmployeeId = id,

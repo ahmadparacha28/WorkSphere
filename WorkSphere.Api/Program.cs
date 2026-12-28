@@ -5,6 +5,7 @@ using Microsoft.AspNetCore.Identity;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.IdentityModel.Tokens;
 using Microsoft.OpenApi;
+using WorkSphere.Api.Configuration;
 using WorkSphere.Api.Data;
 using WorkSphere.Api.Models;
 using WorkSphere.Api.Services;
@@ -89,9 +90,21 @@ builder.Services.AddCors(options =>
     });
 });
 
+builder.Services.Configure<ShiftSchedulingOptions>(
+    builder.Configuration.GetSection(ShiftSchedulingOptions.SectionName));
 builder.Services.AddScoped<NotificationService>();
 builder.Services.AddScoped<IAuditLogService, AuditLogService>();
 builder.Services.AddScoped<IExpenseWorkflowService, ExpenseWorkflowService>();
+builder.Services.AddScoped<IShiftTemplateService, ShiftTemplateService>();
+builder.Services.AddScoped<IShiftConflictService, ShiftConflictService>();
+builder.Services.AddScoped<IShiftAssignmentService, ShiftAssignmentService>();
+builder.Services.AddScoped<IShiftRosterService, ShiftRosterService>();
+builder.Services.AddScoped<IEmployeeSchedulingService, EmployeeSchedulingService>();
+builder.Services.AddScoped<IShiftRequestService, ShiftRequestService>();
+builder.Services.AddScoped<IShiftAttendanceService, ShiftAttendanceService>();
+builder.Services.AddScoped<IShiftOvertimeService, ShiftOvertimeService>();
+builder.Services.AddScoped<IShiftNotificationService, ShiftNotificationService>();
+builder.Services.AddScoped<IShiftReportService, ShiftReportService>();
 
 var app = builder.Build();
 

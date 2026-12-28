@@ -22,4 +22,16 @@ public interface IAuditLogService
 
     Task<AuditLogFiltersResponse> GetFiltersAsync(
         CancellationToken cancellationToken);
+
+    Task RecordCustomEventAsync(
+        string? userId,
+        string? userName,
+        IEnumerable<string> roles,
+        string action,
+        string entityName,
+        string? entityId,
+        string description,
+        string? newValues,
+        string? ipAddress,
+        CancellationToken cancellationToken = default);
 }

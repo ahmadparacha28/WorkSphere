@@ -24,6 +24,7 @@ import EmployeeAttendance from "./EmployeeAttendance";
 import EmployeePayslips from "./EmployeePayslips";
 import EmployeePerformance from "./EmployeePerformance";
 import EmployeeExpenses from "./EmployeeExpenses";
+import MyShifts from "./shiftScheduling/MyShifts";
 
 const today = () => {
   const date = new Date();
@@ -320,6 +321,18 @@ function EmployeePortal() {
         </button>
 
         <button
+          className={activeTab === "MyShifts" ? "active" : ""}
+          onClick={() => {
+            setActiveTab("MyShifts");
+            setError("");
+            setNotice("");
+          }}
+        >
+          <CalendarDays size={17} />
+          My Shifts
+        </button>
+
+        <button
           className={activeTab === "Payslips" ? "active" : ""}
           onClick={() => {
             setActiveTab("Payslips");
@@ -377,6 +390,10 @@ function EmployeePortal() {
 
         {activeTab === "Attendance" && (
           <EmployeeAttendance />
+        )}
+
+        {activeTab === "MyShifts" && (
+          <MyShifts employeeId={employeeId} />
         )}
 
         {activeTab === "Payslips" && (

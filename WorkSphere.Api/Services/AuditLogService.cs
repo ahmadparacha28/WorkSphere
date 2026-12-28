@@ -134,6 +134,35 @@ public sealed class AuditLogService : IAuditLogService
         return new AuditLogFiltersResponse(users, actions, entities);
     }
 
+    public async Task RecordCustomEventAsync(
+        string? userId,
+        string? userName,
+        IEnumerable<string> roles,
+        string action,
+        string entityName,
+        string? entityId,
+        string description,
+        string? newValues,
+        string? ipAddress,
+        CancellationToken cancellationToken = default)
+    {
+        _context.AuditLogs.Add(new AuditLog
+        {
+            UserId = Limit(userId, 450),
+            UserName = Limit(userName, 256),
+            UserRole = Limit(string.Join(", ", roles.Distinct(StringComparer.Ordinal)), 256),
+            Action = Limit(action, 80) ?? "Updated",
+            EntityName = Limit(entityName, 120) ?? "System",
+            EntityId = Limit(entityId, 128),
+            Description = Limit(description, 1000) ?? string.Empty,
+            NewValues = newValues,
+            IpAddress = Limit(ipAddress, 45),
+            CreatedAt = DateTimeOffset.UtcNow
+        });
+
+        await _context.SaveChangesAsync(cancellationToken);
+    }
+
     private static IQueryable<AuditLog> ApplyFilters(
         IQueryable<AuditLog> logs,
         AuditLogQuery query)

@@ -401,6 +401,57 @@ namespace WorkSphere.Api.Migrations
                     b.ToTable("Employees");
                 });
 
+            modelBuilder.Entity("WorkSphere.Api.Models.EmployeeAvailability", b =>
+                {
+                    b.Property<int>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("int");
+
+                    SqlServerPropertyBuilderExtensions.UseIdentityColumn(b.Property<int>("Id"));
+
+                    b.Property<TimeSpan?>("AvailableFrom")
+                        .HasColumnType("time");
+
+                    b.Property<TimeSpan?>("AvailableUntil")
+                        .HasColumnType("time");
+
+                    b.Property<DateTime>("CreatedAt")
+                        .HasColumnType("datetime2");
+
+                    b.Property<int>("DayOfWeek")
+                        .HasColumnType("int");
+
+                    b.Property<DateTime>("EffectiveFrom")
+                        .HasColumnType("datetime2");
+
+                    b.Property<DateTime?>("EffectiveUntil")
+                        .HasColumnType("datetime2");
+
+                    b.Property<int>("EmployeeId")
+                        .HasColumnType("int");
+
+                    b.Property<bool>("IsAvailable")
+                        .HasColumnType("bit");
+
+                    b.Property<string>("Notes")
+                        .HasMaxLength(500)
+                        .HasColumnType("nvarchar(500)");
+
+                    b.Property<DateTime?>("SpecificDate")
+                        .HasColumnType("datetime2");
+
+                    b.Property<DateTime>("UpdatedAt")
+                        .HasColumnType("datetime2");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("EmployeeId", "DayOfWeek");
+
+                    b.HasIndex("EmployeeId", "SpecificDate");
+
+                    b.ToTable("EmployeeAvailabilities");
+                });
+
             modelBuilder.Entity("WorkSphere.Api.Models.EmployeeOffboarding", b =>
                 {
                     b.Property<int>("Id")
@@ -1152,6 +1203,70 @@ namespace WorkSphere.Api.Migrations
                     b.ToTable("OnboardingTasks");
                 });
 
+            modelBuilder.Entity("WorkSphere.Api.Models.OvertimeRecord", b =>
+                {
+                    b.Property<int>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("int");
+
+                    SqlServerPropertyBuilderExtensions.UseIdentityColumn(b.Property<int>("Id"));
+
+                    b.Property<int>("ApprovalStatus")
+                        .HasColumnType("int");
+
+                    b.Property<DateTime?>("ApprovedAt")
+                        .HasColumnType("datetime2");
+
+                    b.Property<int?>("ApprovedByEmployeeId")
+                        .HasColumnType("int");
+
+                    b.Property<string>("ApprovedByUserId")
+                        .HasMaxLength(450)
+                        .HasColumnType("nvarchar(450)");
+
+                    b.Property<int?>("AttendanceId")
+                        .HasColumnType("int");
+
+                    b.Property<DateTime>("CreatedAt")
+                        .HasColumnType("datetime2");
+
+                    b.Property<int>("EmployeeId")
+                        .HasColumnType("int");
+
+                    b.Property<string>("Notes")
+                        .HasMaxLength(500)
+                        .HasColumnType("nvarchar(500)");
+
+                    b.Property<decimal>("OvertimeHours")
+                        .HasPrecision(6, 2)
+                        .HasColumnType("decimal(6,2)");
+
+                    b.Property<decimal>("RegularHours")
+                        .HasPrecision(6, 2)
+                        .HasColumnType("decimal(6,2)");
+
+                    b.Property<string>("ReviewComments")
+                        .HasMaxLength(1000)
+                        .HasColumnType("nvarchar(1000)");
+
+                    b.Property<int?>("ShiftAssignmentId")
+                        .HasColumnType("int");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("ApprovedByEmployeeId");
+
+                    b.HasIndex("AttendanceId")
+                        .IsUnique()
+                        .HasFilter("[AttendanceId] IS NOT NULL");
+
+                    b.HasIndex("ShiftAssignmentId");
+
+                    b.HasIndex("EmployeeId", "ApprovalStatus");
+
+                    b.ToTable("OvertimeRecords");
+                });
+
             modelBuilder.Entity("WorkSphere.Api.Models.Payroll", b =>
                 {
                     b.Property<int>("Id")
@@ -1344,6 +1459,326 @@ namespace WorkSphere.Api.Migrations
                     b.ToTable("PerformanceReviewCycles");
                 });
 
+            modelBuilder.Entity("WorkSphere.Api.Models.ShiftAssignment", b =>
+                {
+                    b.Property<int>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("int");
+
+                    SqlServerPropertyBuilderExtensions.UseIdentityColumn(b.Property<int>("Id"));
+
+                    b.Property<int?>("AssignedByEmployeeId")
+                        .HasColumnType("int");
+
+                    b.Property<string>("AssignedByUserId")
+                        .HasMaxLength(450)
+                        .HasColumnType("nvarchar(450)");
+
+                    b.Property<int>("BreakDurationMinutes")
+                        .HasColumnType("int");
+
+                    b.Property<string>("ConflictDetails")
+                        .HasMaxLength(2000)
+                        .HasColumnType("nvarchar(2000)");
+
+                    b.Property<DateTime>("CreatedAt")
+                        .HasColumnType("datetime2");
+
+                    b.Property<int>("DepartmentId")
+                        .HasColumnType("int");
+
+                    b.Property<int>("EmployeeId")
+                        .HasColumnType("int");
+
+                    b.Property<bool>("IsOvernight")
+                        .HasColumnType("bit");
+
+                    b.Property<string>("Notes")
+                        .HasMaxLength(500)
+                        .HasColumnType("nvarchar(500)");
+
+                    b.Property<string>("OverrideReason")
+                        .HasMaxLength(500)
+                        .HasColumnType("nvarchar(500)");
+
+                    b.Property<byte[]>("RowVersion")
+                        .IsConcurrencyToken()
+                        .IsRequired()
+                        .ValueGeneratedOnAddOrUpdate()
+                        .HasColumnType("rowversion");
+
+                    b.Property<DateTime>("ScheduledEnd")
+                        .HasColumnType("datetime2");
+
+                    b.Property<DateTime>("ScheduledStart")
+                        .HasColumnType("datetime2");
+
+                    b.Property<DateTime>("ShiftDate")
+                        .HasColumnType("datetime2");
+
+                    b.Property<int?>("ShiftTemplateId")
+                        .HasColumnType("int");
+
+                    b.Property<string>("ShiftTemplateName")
+                        .HasMaxLength(100)
+                        .HasColumnType("nvarchar(100)");
+
+                    b.Property<int>("Status")
+                        .HasColumnType("int");
+
+                    b.Property<DateTime>("UpdatedAt")
+                        .HasColumnType("datetime2");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("AssignedByEmployeeId");
+
+                    b.HasIndex("ShiftTemplateId");
+
+                    b.HasIndex("Status");
+
+                    b.HasIndex("DepartmentId", "ShiftDate");
+
+                    b.HasIndex("EmployeeId", "ShiftDate");
+
+                    b.HasIndex("EmployeeId", "ShiftTemplateId", "ShiftDate")
+                        .IsUnique()
+                        .HasFilter("[ShiftTemplateId] IS NOT NULL AND [Status] <> 4");
+
+                    b.ToTable("ShiftAssignments");
+                });
+
+            modelBuilder.Entity("WorkSphere.Api.Models.ShiftChangeRequest", b =>
+                {
+                    b.Property<int>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("int");
+
+                    SqlServerPropertyBuilderExtensions.UseIdentityColumn(b.Property<int>("Id"));
+
+                    b.Property<DateTime>("CreatedAt")
+                        .HasColumnType("datetime2");
+
+                    b.Property<int>("EmployeeId")
+                        .HasColumnType("int");
+
+                    b.Property<string>("Reason")
+                        .IsRequired()
+                        .HasMaxLength(1000)
+                        .HasColumnType("nvarchar(1000)");
+
+                    b.Property<int?>("RequestedBreakDurationMinutes")
+                        .HasColumnType("int");
+
+                    b.Property<DateTime>("RequestedEnd")
+                        .HasColumnType("datetime2");
+
+                    b.Property<DateTime>("RequestedStart")
+                        .HasColumnType("datetime2");
+
+                    b.Property<string>("ReviewComments")
+                        .HasMaxLength(1000)
+                        .HasColumnType("nvarchar(1000)");
+
+                    b.Property<DateTime?>("ReviewedAt")
+                        .HasColumnType("datetime2");
+
+                    b.Property<int?>("ReviewedByEmployeeId")
+                        .HasColumnType("int");
+
+                    b.Property<string>("ReviewedByUserId")
+                        .HasMaxLength(450)
+                        .HasColumnType("nvarchar(450)");
+
+                    b.Property<int>("ShiftAssignmentId")
+                        .HasColumnType("int");
+
+                    b.Property<int>("Status")
+                        .HasColumnType("int");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("ReviewedByEmployeeId");
+
+                    b.HasIndex("ShiftAssignmentId");
+
+                    b.HasIndex("EmployeeId", "Status");
+
+                    b.ToTable("ShiftChangeRequests");
+                });
+
+            modelBuilder.Entity("WorkSphere.Api.Models.ShiftSwapRequest", b =>
+                {
+                    b.Property<int>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("int");
+
+                    SqlServerPropertyBuilderExtensions.UseIdentityColumn(b.Property<int>("Id"));
+
+                    b.Property<DateTime>("CreatedAt")
+                        .HasColumnType("datetime2");
+
+                    b.Property<int>("OriginalShiftAssignmentId")
+                        .HasColumnType("int");
+
+                    b.Property<int?>("ProposedShiftAssignmentId")
+                        .HasColumnType("int");
+
+                    b.Property<string>("Reason")
+                        .IsRequired()
+                        .HasMaxLength(1000)
+                        .HasColumnType("nvarchar(1000)");
+
+                    b.Property<DateTime>("RequestDate")
+                        .HasColumnType("datetime2");
+
+                    b.Property<int>("RequestedByEmployeeId")
+                        .HasColumnType("int");
+
+                    b.Property<string>("ReviewComments")
+                        .HasMaxLength(1000)
+                        .HasColumnType("nvarchar(1000)");
+
+                    b.Property<DateTime?>("ReviewedAt")
+                        .HasColumnType("datetime2");
+
+                    b.Property<int?>("ReviewedByEmployeeId")
+                        .HasColumnType("int");
+
+                    b.Property<string>("ReviewedByUserId")
+                        .HasMaxLength(450)
+                        .HasColumnType("nvarchar(450)");
+
+                    b.Property<byte[]>("RowVersion")
+                        .IsConcurrencyToken()
+                        .IsRequired()
+                        .ValueGeneratedOnAddOrUpdate()
+                        .HasColumnType("rowversion");
+
+                    b.Property<int>("Status")
+                        .HasColumnType("int");
+
+                    b.Property<bool?>("TargetAccepted")
+                        .HasColumnType("bit");
+
+                    b.Property<int?>("TargetEmployeeId")
+                        .HasColumnType("int");
+
+                    b.Property<DateTime?>("TargetRespondedAt")
+                        .HasColumnType("datetime2");
+
+                    b.Property<DateTime>("UpdatedAt")
+                        .HasColumnType("datetime2");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("OriginalShiftAssignmentId");
+
+                    b.HasIndex("ProposedShiftAssignmentId");
+
+                    b.HasIndex("RequestedByEmployeeId");
+
+                    b.HasIndex("ReviewedByEmployeeId");
+
+                    b.HasIndex("TargetEmployeeId");
+
+                    b.HasIndex("Status", "RequestDate");
+
+                    b.ToTable("ShiftSwapRequests");
+                });
+
+            modelBuilder.Entity("WorkSphere.Api.Models.ShiftTemplate", b =>
+                {
+                    b.Property<int>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("int");
+
+                    SqlServerPropertyBuilderExtensions.UseIdentityColumn(b.Property<int>("Id"));
+
+                    b.Property<int>("BreakDurationMinutes")
+                        .HasColumnType("int");
+
+                    b.Property<DateTime>("CreatedAt")
+                        .HasColumnType("datetime2");
+
+                    b.Property<int?>("DepartmentId")
+                        .HasColumnType("int");
+
+                    b.Property<string>("Description")
+                        .IsRequired()
+                        .HasMaxLength(500)
+                        .HasColumnType("nvarchar(500)");
+
+                    b.Property<TimeSpan>("EndTime")
+                        .HasColumnType("time");
+
+                    b.Property<bool>("IsActive")
+                        .HasColumnType("bit");
+
+                    b.Property<bool>("IsOvernight")
+                        .HasColumnType("bit");
+
+                    b.Property<string>("Name")
+                        .IsRequired()
+                        .HasMaxLength(100)
+                        .HasColumnType("nvarchar(100)");
+
+                    b.Property<TimeSpan>("StartTime")
+                        .HasColumnType("time");
+
+                    b.Property<DateTime>("UpdatedAt")
+                        .HasColumnType("datetime2");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("Name");
+
+                    b.HasIndex("DepartmentId", "IsActive");
+
+                    b.ToTable("ShiftTemplates");
+                });
+
+            modelBuilder.Entity("WorkSphere.Api.Models.StaffingRequirement", b =>
+                {
+                    b.Property<int>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("int");
+
+                    SqlServerPropertyBuilderExtensions.UseIdentityColumn(b.Property<int>("Id"));
+
+                    b.Property<DateTime>("CreatedAt")
+                        .HasColumnType("datetime2");
+
+                    b.Property<int>("DepartmentId")
+                        .HasColumnType("int");
+
+                    b.Property<DateTime>("EffectiveFrom")
+                        .HasColumnType("datetime2");
+
+                    b.Property<DateTime?>("EffectiveUntil")
+                        .HasColumnType("datetime2");
+
+                    b.Property<bool>("IsActive")
+                        .HasColumnType("bit");
+
+                    b.Property<int>("RequiredEmployeeCount")
+                        .HasColumnType("int");
+
+                    b.Property<int>("ShiftTemplateId")
+                        .HasColumnType("int");
+
+                    b.Property<DateTime>("UpdatedAt")
+                        .HasColumnType("datetime2");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("ShiftTemplateId");
+
+                    b.HasIndex("DepartmentId", "ShiftTemplateId", "IsActive");
+
+                    b.ToTable("StaffingRequirements");
+                });
+
             modelBuilder.Entity("Microsoft.AspNetCore.Identity.IdentityRoleClaim<string>", b =>
                 {
                     b.HasOne("Microsoft.AspNetCore.Identity.IdentityRole", null)
@@ -1422,6 +1857,17 @@ namespace WorkSphere.Api.Migrations
                         .IsRequired();
 
                     b.Navigation("Department");
+                });
+
+            modelBuilder.Entity("WorkSphere.Api.Models.EmployeeAvailability", b =>
+                {
+                    b.HasOne("WorkSphere.Api.Models.Employee", "Employee")
+                        .WithMany()
+                        .HasForeignKey("EmployeeId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.Navigation("Employee");
                 });
 
             modelBuilder.Entity("WorkSphere.Api.Models.EmployeeOffboarding", b =>
@@ -1569,6 +2015,38 @@ namespace WorkSphere.Api.Migrations
                     b.Navigation("EmployeeOnboarding");
                 });
 
+            modelBuilder.Entity("WorkSphere.Api.Models.OvertimeRecord", b =>
+                {
+                    b.HasOne("WorkSphere.Api.Models.Employee", "ApprovedByEmployee")
+                        .WithMany()
+                        .HasForeignKey("ApprovedByEmployeeId")
+                        .OnDelete(DeleteBehavior.Restrict);
+
+                    b.HasOne("WorkSphere.Api.Models.Attendance", "Attendance")
+                        .WithMany()
+                        .HasForeignKey("AttendanceId")
+                        .OnDelete(DeleteBehavior.Restrict);
+
+                    b.HasOne("WorkSphere.Api.Models.Employee", "Employee")
+                        .WithMany()
+                        .HasForeignKey("EmployeeId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.HasOne("WorkSphere.Api.Models.ShiftAssignment", "ShiftAssignment")
+                        .WithMany()
+                        .HasForeignKey("ShiftAssignmentId")
+                        .OnDelete(DeleteBehavior.Restrict);
+
+                    b.Navigation("ApprovedByEmployee");
+
+                    b.Navigation("Attendance");
+
+                    b.Navigation("Employee");
+
+                    b.Navigation("ShiftAssignment");
+                });
+
             modelBuilder.Entity("WorkSphere.Api.Models.Payroll", b =>
                 {
                     b.HasOne("WorkSphere.Api.Models.Employee", "Employee")
@@ -1597,6 +2075,134 @@ namespace WorkSphere.Api.Migrations
                     b.Navigation("Employee");
 
                     b.Navigation("PerformanceReviewCycle");
+                });
+
+            modelBuilder.Entity("WorkSphere.Api.Models.ShiftAssignment", b =>
+                {
+                    b.HasOne("WorkSphere.Api.Models.Employee", "AssignedByEmployee")
+                        .WithMany()
+                        .HasForeignKey("AssignedByEmployeeId")
+                        .OnDelete(DeleteBehavior.Restrict);
+
+                    b.HasOne("WorkSphere.Api.Models.Department", "Department")
+                        .WithMany()
+                        .HasForeignKey("DepartmentId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.HasOne("WorkSphere.Api.Models.Employee", "Employee")
+                        .WithMany()
+                        .HasForeignKey("EmployeeId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.HasOne("WorkSphere.Api.Models.ShiftTemplate", "ShiftTemplate")
+                        .WithMany("Assignments")
+                        .HasForeignKey("ShiftTemplateId")
+                        .OnDelete(DeleteBehavior.Restrict);
+
+                    b.Navigation("AssignedByEmployee");
+
+                    b.Navigation("Department");
+
+                    b.Navigation("Employee");
+
+                    b.Navigation("ShiftTemplate");
+                });
+
+            modelBuilder.Entity("WorkSphere.Api.Models.ShiftChangeRequest", b =>
+                {
+                    b.HasOne("WorkSphere.Api.Models.Employee", "Employee")
+                        .WithMany()
+                        .HasForeignKey("EmployeeId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.HasOne("WorkSphere.Api.Models.Employee", "ReviewedByEmployee")
+                        .WithMany()
+                        .HasForeignKey("ReviewedByEmployeeId")
+                        .OnDelete(DeleteBehavior.Restrict);
+
+                    b.HasOne("WorkSphere.Api.Models.ShiftAssignment", "ShiftAssignment")
+                        .WithMany()
+                        .HasForeignKey("ShiftAssignmentId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.Navigation("Employee");
+
+                    b.Navigation("ReviewedByEmployee");
+
+                    b.Navigation("ShiftAssignment");
+                });
+
+            modelBuilder.Entity("WorkSphere.Api.Models.ShiftSwapRequest", b =>
+                {
+                    b.HasOne("WorkSphere.Api.Models.ShiftAssignment", "OriginalShiftAssignment")
+                        .WithMany()
+                        .HasForeignKey("OriginalShiftAssignmentId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.HasOne("WorkSphere.Api.Models.ShiftAssignment", "ProposedShiftAssignment")
+                        .WithMany()
+                        .HasForeignKey("ProposedShiftAssignmentId")
+                        .OnDelete(DeleteBehavior.Restrict);
+
+                    b.HasOne("WorkSphere.Api.Models.Employee", "RequestedByEmployee")
+                        .WithMany()
+                        .HasForeignKey("RequestedByEmployeeId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.HasOne("WorkSphere.Api.Models.Employee", "ReviewedByEmployee")
+                        .WithMany()
+                        .HasForeignKey("ReviewedByEmployeeId")
+                        .OnDelete(DeleteBehavior.Restrict);
+
+                    b.HasOne("WorkSphere.Api.Models.Employee", "TargetEmployee")
+                        .WithMany()
+                        .HasForeignKey("TargetEmployeeId")
+                        .OnDelete(DeleteBehavior.Restrict);
+
+                    b.Navigation("OriginalShiftAssignment");
+
+                    b.Navigation("ProposedShiftAssignment");
+
+                    b.Navigation("RequestedByEmployee");
+
+                    b.Navigation("ReviewedByEmployee");
+
+                    b.Navigation("TargetEmployee");
+                });
+
+            modelBuilder.Entity("WorkSphere.Api.Models.ShiftTemplate", b =>
+                {
+                    b.HasOne("WorkSphere.Api.Models.Department", "Department")
+                        .WithMany()
+                        .HasForeignKey("DepartmentId")
+                        .OnDelete(DeleteBehavior.Restrict);
+
+                    b.Navigation("Department");
+                });
+
+            modelBuilder.Entity("WorkSphere.Api.Models.StaffingRequirement", b =>
+                {
+                    b.HasOne("WorkSphere.Api.Models.Department", "Department")
+                        .WithMany()
+                        .HasForeignKey("DepartmentId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.HasOne("WorkSphere.Api.Models.ShiftTemplate", "ShiftTemplate")
+                        .WithMany("StaffingRequirements")
+                        .HasForeignKey("ShiftTemplateId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.Navigation("Department");
+
+                    b.Navigation("ShiftTemplate");
                 });
 
             modelBuilder.Entity("WorkSphere.Api.Models.Department", b =>
@@ -1641,6 +2247,13 @@ namespace WorkSphere.Api.Migrations
             modelBuilder.Entity("WorkSphere.Api.Models.PerformanceReviewCycle", b =>
                 {
                     b.Navigation("Reviews");
+                });
+
+            modelBuilder.Entity("WorkSphere.Api.Models.ShiftTemplate", b =>
+                {
+                    b.Navigation("Assignments");
+
+                    b.Navigation("StaffingRequirements");
                 });
 #pragma warning restore 612, 618
         }

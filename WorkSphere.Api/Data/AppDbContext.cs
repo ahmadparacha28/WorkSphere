@@ -61,6 +61,15 @@ namespace WorkSphere.Api.Data
         public DbSet<ExpenseApproval> ExpenseApprovals { get; set; }
         public DbSet<ExpensePayment> ExpensePayments { get; set; }
 
+        // Shift Scheduling & Workforce Management
+        public DbSet<ShiftTemplate> ShiftTemplates { get; set; }
+        public DbSet<ShiftAssignment> ShiftAssignments { get; set; }
+        public DbSet<ShiftSwapRequest> ShiftSwapRequests { get; set; }
+        public DbSet<ShiftChangeRequest> ShiftChangeRequests { get; set; }
+        public DbSet<EmployeeAvailability> EmployeeAvailabilities { get; set; }
+        public DbSet<OvertimeRecord> OvertimeRecords { get; set; }
+        public DbSet<StaffingRequirement> StaffingRequirements { get; set; }
+
         protected override void OnModelCreating(ModelBuilder modelBuilder)
         {
             base.OnModelCreating(modelBuilder);
@@ -359,6 +368,185 @@ namespace WorkSphere.Api.Data
                     .HasForeignKey(payment => payment.ProcessedByEmployeeId)
                     .OnDelete(DeleteBehavior.Restrict);
             });
+
+            // =========================================
+            // SHIFT SCHEDULING CONFIGURATION
+            // =========================================
+
+            modelBuilder.Entity<ShiftTemplate>(entity =>
+            {
+                entity.Property(t => t.Name).HasMaxLength(100).IsRequired();
+                entity.Property(t => t.Description).HasMaxLength(500);
+                entity.HasIndex(t => t.Name);
+                entity.HasIndex(t => new { t.DepartmentId, t.IsActive });
+
+                entity.HasOne(t => t.Department)
+                    .WithMany()
+                    .HasForeignKey(t => t.DepartmentId)
+                    .OnDelete(DeleteBehavior.Restrict);
+            });
+
+            modelBuilder.Entity<ShiftAssignment>(entity =>
+            {
+                entity.Property(a => a.ShiftTemplateName).HasMaxLength(100);
+                entity.Property(a => a.Notes).HasMaxLength(500);
+                entity.Property(a => a.AssignedByUserId).HasMaxLength(450);
+                entity.Property(a => a.OverrideReason).HasMaxLength(500);
+                entity.Property(a => a.ConflictDetails).HasMaxLength(2000);
+                entity.Property(a => a.RowVersion).IsRowVersion();
+
+                entity.HasIndex(a => new { a.EmployeeId, a.ShiftDate });
+                entity.HasIndex(a => new { a.DepartmentId, a.ShiftDate });
+                entity.HasIndex(a => a.Status);
+                entity.HasIndex(a => new { a.EmployeeId, a.ShiftTemplateId, a.ShiftDate })
+                    .IsUnique()
+                    .HasFilter("[ShiftTemplateId] IS NOT NULL AND [Status] <> 4");
+
+                entity.HasOne(a => a.Employee)
+                    .WithMany()
+                    .HasForeignKey(a => a.EmployeeId)
+                    .OnDelete(DeleteBehavior.Restrict);
+
+                entity.HasOne(a => a.ShiftTemplate)
+                    .WithMany(t => t.Assignments)
+                    .HasForeignKey(a => a.ShiftTemplateId)
+                    .OnDelete(DeleteBehavior.Restrict);
+
+                entity.HasOne(a => a.Department)
+                    .WithMany()
+                    .HasForeignKey(a => a.DepartmentId)
+                    .OnDelete(DeleteBehavior.Restrict);
+
+                entity.HasOne(a => a.AssignedByEmployee)
+                    .WithMany()
+                    .HasForeignKey(a => a.AssignedByEmployeeId)
+                    .OnDelete(DeleteBehavior.Restrict);
+            });
+
+            modelBuilder.Entity<ShiftSwapRequest>(entity =>
+            {
+                entity.Property(r => r.Reason).HasMaxLength(1000).IsRequired();
+                entity.Property(r => r.ReviewedByUserId).HasMaxLength(450);
+                entity.Property(r => r.ReviewComments).HasMaxLength(1000);
+                entity.Property(r => r.RowVersion).IsRowVersion();
+
+                entity.HasIndex(r => new { r.Status, r.RequestDate });
+                entity.HasIndex(r => r.RequestedByEmployeeId);
+                entity.HasIndex(r => r.TargetEmployeeId);
+                entity.HasIndex(r => r.OriginalShiftAssignmentId);
+
+                entity.HasOne(r => r.RequestedByEmployee)
+                    .WithMany()
+                    .HasForeignKey(r => r.RequestedByEmployeeId)
+                    .OnDelete(DeleteBehavior.Restrict);
+
+                entity.HasOne(r => r.TargetEmployee)
+                    .WithMany()
+                    .HasForeignKey(r => r.TargetEmployeeId)
+                    .OnDelete(DeleteBehavior.Restrict);
+
+                entity.HasOne(r => r.OriginalShiftAssignment)
+                    .WithMany()
+                    .HasForeignKey(r => r.OriginalShiftAssignmentId)
+                    .OnDelete(DeleteBehavior.Restrict);
+
+                entity.HasOne(r => r.ProposedShiftAssignment)
+                    .WithMany()
+                    .HasForeignKey(r => r.ProposedShiftAssignmentId)
+                    .OnDelete(DeleteBehavior.Restrict);
+
+                entity.HasOne(r => r.ReviewedByEmployee)
+                    .WithMany()
+                    .HasForeignKey(r => r.ReviewedByEmployeeId)
+                    .OnDelete(DeleteBehavior.Restrict);
+            });
+
+            modelBuilder.Entity<ShiftChangeRequest>(entity =>
+            {
+                entity.Property(r => r.Reason).HasMaxLength(1000).IsRequired();
+                entity.Property(r => r.ReviewedByUserId).HasMaxLength(450);
+                entity.Property(r => r.ReviewComments).HasMaxLength(1000);
+
+                entity.HasIndex(r => new { r.EmployeeId, r.Status });
+                entity.HasIndex(r => r.ShiftAssignmentId);
+
+                entity.HasOne(r => r.Employee)
+                    .WithMany()
+                    .HasForeignKey(r => r.EmployeeId)
+                    .OnDelete(DeleteBehavior.Restrict);
+
+                entity.HasOne(r => r.ShiftAssignment)
+                    .WithMany()
+                    .HasForeignKey(r => r.ShiftAssignmentId)
+                    .OnDelete(DeleteBehavior.Restrict);
+
+                entity.HasOne(r => r.ReviewedByEmployee)
+                    .WithMany()
+                    .HasForeignKey(r => r.ReviewedByEmployeeId)
+                    .OnDelete(DeleteBehavior.Restrict);
+            });
+
+            modelBuilder.Entity<EmployeeAvailability>(entity =>
+            {
+                entity.Property(a => a.Notes).HasMaxLength(500);
+                entity.HasIndex(a => new { a.EmployeeId, a.DayOfWeek });
+                entity.HasIndex(a => new { a.EmployeeId, a.SpecificDate });
+
+                entity.HasOne(a => a.Employee)
+                    .WithMany()
+                    .HasForeignKey(a => a.EmployeeId)
+                    .OnDelete(DeleteBehavior.Restrict);
+            });
+
+            modelBuilder.Entity<OvertimeRecord>(entity =>
+            {
+                entity.Property(o => o.RegularHours).HasPrecision(6, 2);
+                entity.Property(o => o.OvertimeHours).HasPrecision(6, 2);
+                entity.Property(o => o.ApprovedByUserId).HasMaxLength(450);
+                entity.Property(o => o.ReviewComments).HasMaxLength(1000);
+                entity.Property(o => o.Notes).HasMaxLength(500);
+
+                entity.HasIndex(o => new { o.EmployeeId, o.ApprovalStatus });
+                entity.HasIndex(o => o.ShiftAssignmentId);
+                entity.HasIndex(o => o.AttendanceId)
+                    .IsUnique()
+                    .HasFilter("[AttendanceId] IS NOT NULL");
+
+                entity.HasOne(o => o.Employee)
+                    .WithMany()
+                    .HasForeignKey(o => o.EmployeeId)
+                    .OnDelete(DeleteBehavior.Restrict);
+
+                entity.HasOne(o => o.ShiftAssignment)
+                    .WithMany()
+                    .HasForeignKey(o => o.ShiftAssignmentId)
+                    .OnDelete(DeleteBehavior.Restrict);
+
+                entity.HasOne(o => o.Attendance)
+                    .WithMany()
+                    .HasForeignKey(o => o.AttendanceId)
+                    .OnDelete(DeleteBehavior.Restrict);
+
+                entity.HasOne(o => o.ApprovedByEmployee)
+                    .WithMany()
+                    .HasForeignKey(o => o.ApprovedByEmployeeId)
+                    .OnDelete(DeleteBehavior.Restrict);
+            });
+
+            modelBuilder.Entity<StaffingRequirement>(entity =>
+            {
+                entity.HasIndex(s => new { s.DepartmentId, s.ShiftTemplateId, s.IsActive });
+
+                entity.HasOne(s => s.Department)
+                    .WithMany()
+                    .HasForeignKey(s => s.DepartmentId)
+                    .OnDelete(DeleteBehavior.Restrict);
+
+                entity.HasOne(s => s.ShiftTemplate)
+                    .WithMany(t => t.StaffingRequirements)
+                    .HasForeignKey(s => s.ShiftTemplateId)
+                    .OnDelete(DeleteBehavior.Restrict);
+            });
         }
 
         public override int SaveChanges()
@@ -536,6 +724,37 @@ namespace WorkSphere.Api.Data
                     return "Rejected";
             }
 
+            if ((entry.Metadata.ClrType == typeof(ShiftSwapRequest) ||
+                 entry.Metadata.ClrType == typeof(ShiftChangeRequest)) &&
+                entry.Property("Status").IsModified)
+            {
+                var newStatus = entry.Property("Status").CurrentValue?.ToString();
+                if (string.Equals(newStatus, nameof(ShiftRequestStatus.Approved), StringComparison.OrdinalIgnoreCase))
+                    return "Approved";
+                if (string.Equals(newStatus, nameof(ShiftRequestStatus.Rejected), StringComparison.OrdinalIgnoreCase))
+                    return "Rejected";
+                if (string.Equals(newStatus, nameof(ShiftRequestStatus.Cancelled), StringComparison.OrdinalIgnoreCase))
+                    return "Cancelled";
+            }
+
+            if (entry.Metadata.ClrType == typeof(ShiftAssignment) &&
+                entry.Property(nameof(ShiftAssignment.Status)).IsModified)
+            {
+                var newStatus = entry.Property(nameof(ShiftAssignment.Status)).CurrentValue?.ToString();
+                if (string.Equals(newStatus, nameof(ShiftAssignmentStatus.Cancelled), StringComparison.OrdinalIgnoreCase))
+                    return "Cancelled";
+            }
+
+            if (entry.Metadata.ClrType == typeof(OvertimeRecord) &&
+                entry.Property(nameof(OvertimeRecord.ApprovalStatus)).IsModified)
+            {
+                var newStatus = entry.Property(nameof(OvertimeRecord.ApprovalStatus)).CurrentValue?.ToString();
+                if (string.Equals(newStatus, nameof(OvertimeApprovalStatus.Approved), StringComparison.OrdinalIgnoreCase))
+                    return "Approved";
+                if (string.Equals(newStatus, nameof(OvertimeApprovalStatus.Rejected), StringComparison.OrdinalIgnoreCase))
+                    return "Rejected";
+            }
+
             return "Updated";
         }
 
@@ -562,6 +781,13 @@ namespace WorkSphere.Api.Data
                 nameof(ExpenseAttachment) => "Expense attachment",
                 nameof(ExpenseApproval) => "Expense approval",
                 nameof(ExpensePayment) => "Expense payment",
+                nameof(ShiftTemplate) => "Shift template",
+                nameof(ShiftAssignment) => "Shift assignment",
+                nameof(ShiftSwapRequest) => "Shift swap request",
+                nameof(ShiftChangeRequest) => "Shift change request",
+                nameof(EmployeeAvailability) => "Employee availability",
+                nameof(OvertimeRecord) => "Overtime record",
+                nameof(StaffingRequirement) => "Staffing requirement",
                 _ => entityName
             };
 
@@ -572,6 +798,7 @@ namespace WorkSphere.Api.Data
                 "Deleted" => "deleted",
                 "Approved" => "approved",
                 "Rejected" => "rejected",
+                "Cancelled" => "cancelled",
                 _ => action.ToLowerInvariant()
             };
 
@@ -629,6 +856,13 @@ namespace WorkSphere.Api.Data
                 nameof(ExpenseAttachment) => [nameof(ExpenseAttachment.OriginalFileName), nameof(ExpenseAttachment.ContentType)],
                 nameof(ExpenseApproval) => [nameof(ExpenseApproval.Decision), nameof(ExpenseApproval.Comments)],
                 nameof(ExpensePayment) => [nameof(ExpensePayment.AmountPaid), nameof(ExpensePayment.PaymentMethod), nameof(ExpensePayment.TransactionReference)],
+                nameof(ShiftTemplate) => [nameof(ShiftTemplate.Name), nameof(ShiftTemplate.StartTime), nameof(ShiftTemplate.EndTime), nameof(ShiftTemplate.BreakDurationMinutes), nameof(ShiftTemplate.IsOvernight), nameof(ShiftTemplate.IsActive), nameof(ShiftTemplate.DepartmentId)],
+                nameof(ShiftAssignment) => [nameof(ShiftAssignment.EmployeeId), nameof(ShiftAssignment.DepartmentId), nameof(ShiftAssignment.ShiftTemplateId), nameof(ShiftAssignment.ShiftDate), nameof(ShiftAssignment.ScheduledStart), nameof(ShiftAssignment.ScheduledEnd), nameof(ShiftAssignment.BreakDurationMinutes), nameof(ShiftAssignment.Status), nameof(ShiftAssignment.OverrideReason)],
+                nameof(ShiftSwapRequest) => [nameof(ShiftSwapRequest.RequestedByEmployeeId), nameof(ShiftSwapRequest.TargetEmployeeId), nameof(ShiftSwapRequest.OriginalShiftAssignmentId), nameof(ShiftSwapRequest.ProposedShiftAssignmentId), nameof(ShiftSwapRequest.Status), nameof(ShiftSwapRequest.TargetAccepted), nameof(ShiftSwapRequest.ReviewComments)],
+                nameof(ShiftChangeRequest) => [nameof(ShiftChangeRequest.EmployeeId), nameof(ShiftChangeRequest.ShiftAssignmentId), nameof(ShiftChangeRequest.RequestedStart), nameof(ShiftChangeRequest.RequestedEnd), nameof(ShiftChangeRequest.Status), nameof(ShiftChangeRequest.ReviewComments)],
+                nameof(EmployeeAvailability) => [nameof(EmployeeAvailability.EmployeeId), nameof(EmployeeAvailability.DayOfWeek), nameof(EmployeeAvailability.SpecificDate), nameof(EmployeeAvailability.AvailableFrom), nameof(EmployeeAvailability.AvailableUntil), nameof(EmployeeAvailability.IsAvailable), nameof(EmployeeAvailability.EffectiveFrom), nameof(EmployeeAvailability.EffectiveUntil)],
+                nameof(OvertimeRecord) => [nameof(OvertimeRecord.EmployeeId), nameof(OvertimeRecord.ShiftAssignmentId), nameof(OvertimeRecord.AttendanceId), nameof(OvertimeRecord.RegularHours), nameof(OvertimeRecord.OvertimeHours), nameof(OvertimeRecord.ApprovalStatus), nameof(OvertimeRecord.ReviewComments)],
+                nameof(StaffingRequirement) => [nameof(StaffingRequirement.DepartmentId), nameof(StaffingRequirement.ShiftTemplateId), nameof(StaffingRequirement.RequiredEmployeeCount), nameof(StaffingRequirement.EffectiveFrom), nameof(StaffingRequirement.EffectiveUntil), nameof(StaffingRequirement.IsActive)],
                 _ => []
             };
 

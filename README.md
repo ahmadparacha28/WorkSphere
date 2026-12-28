@@ -388,6 +388,55 @@ dotnet build C:\WorkSphere\WorkSphere.Api\WorkSphere.Api.csproj
 npm run build --prefix C:\WorkSphere\worksphere.client
 ```
 
+## Shift Scheduling & Workforce Management
+
+### Roles & Permissions
+- **Employee:** View own daily/weekly/monthly shifts (`My Shifts`), manage own recurring and date-specific availability, submit/cancel shift swap requests (targeted or open), respond to incoming swaps, and submit/cancel schedule change requests.
+- **HR / Admin:** Full shift template management, individual and bulk/recurring shift assignment, conflict inspection and audited overrides, roster calendar, staffing requirements & coverage monitoring, swap/change approvals, overtime review, scheduling reports, and CSV exports.
+- **Finance:** Read-only access to overtime records, monthly approved overtime payroll reference summary, and overtime report / CSV export.
+
+### Database Entities & Migration
+The additive migration is stored at `WorkSphere.Api/Migrations/20261221161310_AddShiftScheduling.cs` (prepared for review; **not applied automatically**). It adds:
+- `ShiftTemplates`, `ShiftAssignments`, `ShiftSwapRequests`, `ShiftChangeRequests`, `EmployeeAvailabilities`, `OvertimeRecords`, and `StaffingRequirements`
+- Filtered unique indexes preventing duplicate active template assignments per employee/date and duplicate overtime records per attendance
+- `RowVersion` concurrency tokens on `ShiftAssignments` and `ShiftSwapRequests`
+- `DeleteBehavior.Restrict` on all foreign keys to preserve historical records
+
+### Lifecycles & Workflows
+- **Shift Assignment Status:** `Scheduled -> Confirmed -> InProgress -> Completed` (or `Cancelled` / `Missed`). Completed and cancelled shifts cannot be modified or deleted.
+- **Conflict Detection:** Hard-blocks `PAST_DATE`, `DUPLICATE_ASSIGNMENT`, and `OVERLAPPING_SHIFT`. Flags `EMPLOYEE_OFFBOARDED`, `APPROVED_LEAVE`, and `INSUFFICIENT_REST` as critical (overridable only when configured, with a mandatory reason logged to `AuditLogs`). Displays warnings for `OUTSIDE_AVAILABILITY`, `WEEKLY_HOURS_EXCEEDED`, and `STAFFING_SHORTAGE`.
+- **Shift Swap Workflow:** Employee submits targeted or open swap → peer optionally accepts/declines → Admin/HR approves inside an `IsolationLevel.Serializable` transaction after re-validating conflicts and approved leave on both legs → assignments swap atomically while preserving department coverage. Self-approval is blocked.
+
+### Attendance & Payroll Integration
+- **Attendance:** `POST /api/Attendance/check-in` evaluates arrival against the employee's active shift + configured grace period (falling back to the legacy `09:00 + 10 min` rule when unscheduled). `PUT /api/Attendance/check-out` supports overnight shifts crossing midnight within `OvernightCheckoutWindowHours`. `POST /api/Attendance/mark-absent` respects approved leave, rest days, and active shift windows.
+- **Payroll (Read-Only):** Existing `PayrollController` formulas and historical payslips are untouched. Only **approved** overtime hours are aggregated in `GET /api/ShiftScheduling/overtime/payroll-summary` for Finance/HR reference.
+
+### Configuration (`appsettings.json`)
+```json
+"ShiftScheduling": {
+  "TimeZoneId": "Pakistan Standard Time",
+  "GracePeriodMinutes": 10,
+  "EarlyDepartureGraceMinutes": 10,
+  "MinimumRestHoursBetweenShifts": 11,
+  "MaxWeeklyScheduledHours": 48,
+  "OvertimeThresholdMinutes": 15,
+  "OvernightCheckoutWindowHours": 16,
+  "AllowConflictOverride": true
+}
+```
+
+### API Endpoints (`/api/ShiftScheduling`)
+- **Templates:** `GET/POST /templates`, `GET/PUT/DELETE /templates/{id}`, `PATCH /templates/{id}/status`
+- **Assignments & Conflicts:** `GET/POST /assignments`, `GET/PUT/DELETE /assignments/{id}`, `POST /assignments/{id}/cancel`, `POST /assignments/bulk/preview`, `POST /assignments/bulk`, `POST /conflicts/check`
+- **Roster & Coverage:** `GET /roster`, `GET/POST /staffing-requirements`, `PUT/DELETE /staffing-requirements/{id}`, `GET /coverage`
+- **Employee Self-Service & Availability:** `GET /my-shifts`, `GET /my-shifts/upcoming`, `GET /my-shifts/{id}`, `GET /colleagues/eligible`, `GET /availability`, `GET /availability/my`, `POST /availability`, `PUT/DELETE /availability/{id}`
+- **Swaps & Changes:** `GET/POST /swap-requests`, `GET /swap-requests/{id}`, `POST /swap-requests/{id}/respond|approve|reject|cancel`, `GET/POST /change-requests`, `POST /change-requests/{id}/approve|reject|cancel`
+- **Attendance & Overtime:** `GET /attendance-comparison`, `GET /overtime`, `POST /overtime/generate`, `POST /overtime/{id}/approve|reject`, `GET /overtime/payroll-summary`
+- **Reports & Export:** `GET /reports/summary`, `GET /reports/coverage`, `GET /reports/attendance`, `GET /reports/overtime`, `GET /reports/export/csv`
+
+### Notifications & Audit Logs
+Reuses WorkSphere's existing `NotificationService` (post-commit with failure isolation) and `AppDbContext` automatic auditing plus explicit `SchedulingOverride`, `BulkAssigned`, and `Deactivated` entries in `AuditLogs`.
+
 ## Security Notes
 
 - Sensitive configuration is managed through .NET User Secrets during development.

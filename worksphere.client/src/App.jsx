@@ -17,7 +17,8 @@ import {
   BriefcaseBusiness,
   UserRoundPlus,
   ClipboardList,
-  ReceiptText
+  ReceiptText,
+  CalendarClock
 } from "lucide-react";
 
 import { useAuth } from "./context/AuthContext";
@@ -38,6 +39,7 @@ import CareerPortal from "./pages/CareerPortal";
 import OnboardingOffboarding from "./pages/OnboardingOffboarding";
 import AuditLogs from "./pages/AuditLogs";
 import ExpenseManagement from "./pages/ExpenseManagement";
+import ShiftSchedulingManagement from "./pages/shiftScheduling/ShiftSchedulingManagement";
 
 import "./App.css";
 
@@ -49,6 +51,7 @@ const navigation = [
   { name: "Leave Management", icon: CalendarDays },
   { name: "Attendance", icon: CalendarDays },
   { name: "Attendance Reports", icon: BarChart3 },
+  { name: "Shift Scheduling", icon: CalendarClock },
   { name: "Payroll Management", icon: Wallet },
   { name: "Performance Management", icon: ClipboardCheck },
   { name: "Recruitment Management", icon: BriefcaseBusiness },
@@ -116,6 +119,9 @@ function App() {
 
       case "Attendance Reports":
         return <AttendanceReports />;
+
+      case "Shift Scheduling":
+        return <ShiftSchedulingManagement />;
 
       case "Payroll Management":
         return <Payroll />;
