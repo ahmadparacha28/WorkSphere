@@ -102,6 +102,18 @@ The application is built using **ASP.NET Core Web API, React, Entity Framework C
 - Export expense report data as CSV.
 - Integrate expense notifications and audit history with existing WorkSphere services.
 
+### 15. Shift Scheduling and Workforce Management
+- Create, edit, activate, and deactivate reusable shift templates, including overnight shifts.
+- Assign individual, bulk, and recurring employee shifts with preview and conflict detection.
+- Manage daily, weekly, and monthly rosters with department and shift-type filtering.
+- Monitor department staffing requirements and coverage statuses.
+- Provide employee self-service access to assigned schedules, shift swaps, change requests, and availability.
+- Review and approve shift swap and schedule change requests with role-based access control.
+- Integrate scheduled shifts with attendance tracking, including overnight check-out support.
+- Track and approve overtime hours with a read-only payroll reference summary.
+- Generate scheduling, coverage, attendance comparison, and overtime reports with CSV export.
+- Integrate scheduling notifications and audit history with existing WorkSphere services.
+
 ## Screenshots
 
 ### Application Overview
@@ -153,6 +165,24 @@ The application is built using **ASP.NET Core Web API, React, Entity Framework C
 ### Onboarding & Offboarding
 
 ![Onboarding and Offboarding](Screenshots/Onboarding%20and%20Offboarding.png)
+
+### Notifications
+
+![Notifications](Screenshots/Notifications.png)
+
+### Advanced Audit Logs
+
+![Audit Logs](Screenshots/Audit%20Logs.png)
+
+### Expense Management and Reimbursement
+
+![Expense Claims](Screenshots/Expense%20Claims.png)
+
+![Expense Claims 2](Screenshots/Expense%20Claims%202.png)
+
+### Shift Scheduling and Workforce Management
+
+![Shift Scheduling](Screenshots/Shift%20Scheduling.png)
 
 ## Technology Stack
 
@@ -215,14 +245,6 @@ WorkSphere/
 ├── .gitignore
 └── README.md
 ```
-
-Audit log data is written to the `AuditLogs` table through the existing
-`AppDbContext` save flow and is committed with the domain changes it describes.
-The API is read-only for clients (`GET /api/AuditLogs`, `GET
-/api/AuditLogs/{id}`, and `GET /api/AuditLogs/filters`) and requires an Admin or
-HR JWT role. Sensitive fields such as employee contact and compensation data,
-candidate details, review comments, and payroll amounts are excluded from
-before/after snapshots.
 
 ## Getting Started
 
@@ -336,106 +358,6 @@ Open:
 ```text
 http://localhost:5173
 ```
-
-## Expense Management
-
-### Roles
-- **Employee:** Create drafts, submit expenses, upload receipts, view own claims, resubmit information requests, and cancel eligible claims.
-- **HR/Admin:** Review submitted claims, approve or reject claims, request additional information, and view reports.
-- **Finance/Admin:** View approved reimbursements, record full or partial payments, and view reimbursement history.
-
-### Expense Lifecycle
-`Draft -> Submitted -> UnderReview -> Approved -> PaymentPending -> PartiallyPaid/Paid`
-
-Employees may also move eligible claims to `MoreInformationRequired`, `Cancelled`, or `Rejected`.
-Status transitions are validated centrally by `ExpenseWorkflowService`; only approved claims can receive reimbursement payments.
-
-### Receipt Storage
-Configure receipt uploads in `appsettings.json` or environment-specific configuration:
-
-```json
-"FileUpload": {
-  "ExpenseFolder": "App_Data/ExpenseReceipts",
-  "ExpenseMaxFileSizeMB": 5
-}
-```
-
-Receipt files must be PDF, JPG, JPEG, or PNG. The API verifies file signatures and serves files through authorized download endpoints.
-
-### Expense API Areas
-- Expense CRUD and submission: `/api/Expense`
-- Categories: `/api/Expense/categories`
-- Approval queue and history: `/api/Expense/approvals`, `/api/Expense/{id}/approval-history`
-- Approval actions: `/api/Expense/{id}/approve`, `/api/Expense/{id}/reject`, `/api/Expense/{id}/request-info`
-- Attachments: `/api/Expense/{id}/attachments`, `/api/Expense/attachments/{attachmentId}`
-- Payments: `/api/Expense/payments`, `/api/Expense/{id}/payments`
-- Reports: `/api/Expense/reports/summary`, `/monthly`, `/department`, `/category`, `/employee`
-- CSV export: `/api/Expense/reports/export/csv`
-
-### Database Migration
-The expense migration is stored at `WorkSphere.Api/Migrations/20261218141830_AddExpenseManagement.cs`.
-It creates expense, category, attachment, approval, and payment tables, indexes, restricted financial relationships, and default categories.
-Do not apply a migration to the production database until it has been reviewed and approved.
-
-### Testing
-
-Backend workflow tests are located in `WorkSphere.Api.Tests` and cover status transitions, editable states, and payment balance rules.
-
-```bash
-dotnet restore
-dotnet test C:\WorkSphere\WorkSphere.Api.Tests\WorkSphere.Api.Tests.csproj
-dotnet build C:\WorkSphere\WorkSphere.Api\WorkSphere.Api.csproj
-npm run build --prefix C:\WorkSphere\worksphere.client
-```
-
-## Shift Scheduling & Workforce Management
-
-### Roles & Permissions
-- **Employee:** View own daily/weekly/monthly shifts (`My Shifts`), manage own recurring and date-specific availability, submit/cancel shift swap requests (targeted or open), respond to incoming swaps, and submit/cancel schedule change requests.
-- **HR / Admin:** Full shift template management, individual and bulk/recurring shift assignment, conflict inspection and audited overrides, roster calendar, staffing requirements & coverage monitoring, swap/change approvals, overtime review, scheduling reports, and CSV exports.
-- **Finance:** Read-only access to overtime records, monthly approved overtime payroll reference summary, and overtime report / CSV export.
-
-### Database Entities & Migration
-The additive migration is stored at `WorkSphere.Api/Migrations/20261221161310_AddShiftScheduling.cs` (prepared for review; **not applied automatically**). It adds:
-- `ShiftTemplates`, `ShiftAssignments`, `ShiftSwapRequests`, `ShiftChangeRequests`, `EmployeeAvailabilities`, `OvertimeRecords`, and `StaffingRequirements`
-- Filtered unique indexes preventing duplicate active template assignments per employee/date and duplicate overtime records per attendance
-- `RowVersion` concurrency tokens on `ShiftAssignments` and `ShiftSwapRequests`
-- `DeleteBehavior.Restrict` on all foreign keys to preserve historical records
-
-### Lifecycles & Workflows
-- **Shift Assignment Status:** `Scheduled -> Confirmed -> InProgress -> Completed` (or `Cancelled` / `Missed`). Completed and cancelled shifts cannot be modified or deleted.
-- **Conflict Detection:** Hard-blocks `PAST_DATE`, `DUPLICATE_ASSIGNMENT`, and `OVERLAPPING_SHIFT`. Flags `EMPLOYEE_OFFBOARDED`, `APPROVED_LEAVE`, and `INSUFFICIENT_REST` as critical (overridable only when configured, with a mandatory reason logged to `AuditLogs`). Displays warnings for `OUTSIDE_AVAILABILITY`, `WEEKLY_HOURS_EXCEEDED`, and `STAFFING_SHORTAGE`.
-- **Shift Swap Workflow:** Employee submits targeted or open swap → peer optionally accepts/declines → Admin/HR approves inside an `IsolationLevel.Serializable` transaction after re-validating conflicts and approved leave on both legs → assignments swap atomically while preserving department coverage. Self-approval is blocked.
-
-### Attendance & Payroll Integration
-- **Attendance:** `POST /api/Attendance/check-in` evaluates arrival against the employee's active shift + configured grace period (falling back to the legacy `09:00 + 10 min` rule when unscheduled). `PUT /api/Attendance/check-out` supports overnight shifts crossing midnight within `OvernightCheckoutWindowHours`. `POST /api/Attendance/mark-absent` respects approved leave, rest days, and active shift windows.
-- **Payroll (Read-Only):** Existing `PayrollController` formulas and historical payslips are untouched. Only **approved** overtime hours are aggregated in `GET /api/ShiftScheduling/overtime/payroll-summary` for Finance/HR reference.
-
-### Configuration (`appsettings.json`)
-```json
-"ShiftScheduling": {
-  "TimeZoneId": "Pakistan Standard Time",
-  "GracePeriodMinutes": 10,
-  "EarlyDepartureGraceMinutes": 10,
-  "MinimumRestHoursBetweenShifts": 11,
-  "MaxWeeklyScheduledHours": 48,
-  "OvertimeThresholdMinutes": 15,
-  "OvernightCheckoutWindowHours": 16,
-  "AllowConflictOverride": true
-}
-```
-
-### API Endpoints (`/api/ShiftScheduling`)
-- **Templates:** `GET/POST /templates`, `GET/PUT/DELETE /templates/{id}`, `PATCH /templates/{id}/status`
-- **Assignments & Conflicts:** `GET/POST /assignments`, `GET/PUT/DELETE /assignments/{id}`, `POST /assignments/{id}/cancel`, `POST /assignments/bulk/preview`, `POST /assignments/bulk`, `POST /conflicts/check`
-- **Roster & Coverage:** `GET /roster`, `GET/POST /staffing-requirements`, `PUT/DELETE /staffing-requirements/{id}`, `GET /coverage`
-- **Employee Self-Service & Availability:** `GET /my-shifts`, `GET /my-shifts/upcoming`, `GET /my-shifts/{id}`, `GET /colleagues/eligible`, `GET /availability`, `GET /availability/my`, `POST /availability`, `PUT/DELETE /availability/{id}`
-- **Swaps & Changes:** `GET/POST /swap-requests`, `GET /swap-requests/{id}`, `POST /swap-requests/{id}/respond|approve|reject|cancel`, `GET/POST /change-requests`, `POST /change-requests/{id}/approve|reject|cancel`
-- **Attendance & Overtime:** `GET /attendance-comparison`, `GET /overtime`, `POST /overtime/generate`, `POST /overtime/{id}/approve|reject`, `GET /overtime/payroll-summary`
-- **Reports & Export:** `GET /reports/summary`, `GET /reports/coverage`, `GET /reports/attendance`, `GET /reports/overtime`, `GET /reports/export/csv`
-
-### Notifications & Audit Logs
-Reuses WorkSphere's existing `NotificationService` (post-commit with failure isolation) and `AppDbContext` automatic auditing plus explicit `SchedulingOverride`, `BulkAssigned`, and `Deactivated` entries in `AuditLogs`.
 
 ## Security Notes
 

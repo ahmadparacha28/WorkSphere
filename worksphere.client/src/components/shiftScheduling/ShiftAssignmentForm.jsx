@@ -234,6 +234,11 @@ function ShiftAssignmentForm({
                   </option>
                 ))}
               </select>
+              {activeTemplates.length === 0 && (
+                <small style={{ color: "#92400e", fontWeight: 400 }}>
+                  No active shift templates found. Create one in the Templates tab first.
+                </small>
+              )}
             </label>
 
             {mode === "single" ? (
@@ -247,6 +252,11 @@ function ShiftAssignmentForm({
                     </option>
                   ))}
                 </select>
+                {filteredEmployees.length === 0 && (
+                  <small style={{ color: "#92400e", fontWeight: 400 }}>
+                    No employees found for this filter.
+                  </small>
+                )}
               </label>
             ) : (
               <div className="shift-field shift-full">

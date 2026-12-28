@@ -55,6 +55,7 @@ function ShiftSchedulingManagement() {
   const [departments, setDepartments] = useState([]);
   const [employees, setEmployees] = useState([]);
   const [templates, setTemplates] = useState([]);
+  const [templateOptions, setTemplateOptions] = useState([]);
 
   // Templates tab
   const [tplSearch, setTplSearch] = useState("");
@@ -128,17 +129,40 @@ function ShiftSchedulingManagement() {
 
   const loadReferenceData = useCallback(async () => {
     if (!isAdminOrHr) return;
-    try {
-      const [deptRes, empRes, tplRes] = await Promise.all([
-        api.get("/Department"),
-        api.get("/Employee", { params: { page: 1, pageSize: 100 } }),
-        shiftSchedulingService.getTemplates({ page: 1, pageSize: 100 })
-      ]);
-      setDepartments(getList(deptRes.data));
-      setEmployees(getList(empRes.data));
-      setTemplates(getList(tplRes.data));
-    } catch (err) {
-      console.error("Failed loading scheduling references:", err);
+
+    const [deptResult, empResult, tplResult] = await Promise.allSettled([
+      api.get("/Department"),
+      api.get("/Employee", { params: { page: 1, pageSize: 100 } }),
+      shiftSchedulingService.getTemplates({ page: 1, pageSize: 100 })
+    ]);
+
+    const errors = [];
+
+    if (deptResult.status === "fulfilled") {
+      setDepartments(getList(deptResult.value.data));
+    } else {
+      console.error("Failed loading departments:", deptResult.reason);
+      errors.push("departments");
+    }
+
+    if (empResult.status === "fulfilled") {
+      setEmployees(getList(empResult.value.data));
+    } else {
+      console.error("Failed loading employees:", empResult.reason);
+      errors.push("employees");
+    }
+
+    if (tplResult.status === "fulfilled") {
+      const list = getList(tplResult.value.data);
+      setTemplateOptions(list);
+      setTemplates((prev) => (prev.length === 0 ? list : prev));
+    } else {
+      console.error("Failed loading shift templates:", tplResult.reason);
+      errors.push("shift templates");
+    }
+
+    if (errors.length > 0) {
+      setError(`Unable to load ${errors.join(", ")}. Make sure the backend is running and the AddShiftScheduling database migration has been applied.`);
     }
   }, [isAdminOrHr]);
 
@@ -301,7 +325,7 @@ function ShiftSchedulingManagement() {
         setNotice("Shift template created.");
       }
       setTplModal(null);
-      await loadTemplates();
+      await Promise.all([loadTemplates(), loadReferenceData()]);
     } catch (err) {
       setError(getErrorMessage(err, "Unable to save shift template."));
     } finally {
@@ -313,7 +337,7 @@ function ShiftSchedulingManagement() {
     try {
       await shiftSchedulingService.setTemplateStatus(tpl.id, !tpl.isActive);
       setNotice(`Template ${!tpl.isActive ? "activated" : "deactivated"}.`);
-      await loadTemplates();
+      await Promise.all([loadTemplates(), loadReferenceData()]);
     } catch (err) {
       setError(getErrorMessage(err, "Unable to update template status."));
     }
@@ -324,7 +348,7 @@ function ShiftSchedulingManagement() {
     try {
       const res = await shiftSchedulingService.deleteTemplate(tpl.id);
       setNotice(res.data?.message || "Template processed.");
-      await loadTemplates();
+      await Promise.all([loadTemplates(), loadReferenceData()]);
     } catch (err) {
       setError(getErrorMessage(err, "Unable to remove template."));
     }
@@ -440,7 +464,7 @@ function ShiftSchedulingManagement() {
               <Plus size={16} /> Assign Shift
             </button>
           )}
-          <button type="button" className="shift-btn" onClick={refreshActiveTab} disabled={loading}>
+          <button type="button" className="shift-btn" onClick={() => { loadReferenceData(); refreshActiveTab(); }} disabled={loading}>
             <RefreshCw size={15} /> Refresh
           </button>
         </div>
@@ -646,7 +670,7 @@ function ShiftSchedulingManagement() {
               </select>
               <select value={rosterTpl} onChange={(e) => setRosterTpl(e.target.value)}>
                 <option value="">All Shift Types</option>
-                {templates.map((t) => <option key={t.id} value={t.id}>{t.name}</option>)}
+                {templateOptions.map((t) => <option key={t.id} value={t.id}>{t.name}</option>)}
               </select>
               {rosterData && (
                 <span style={{ marginLeft: "auto", fontSize: 12, color: "#64748b" }}>
@@ -1036,7 +1060,7 @@ function ShiftSchedulingManagement() {
         <ShiftReports
           departments={departments}
           employees={employees}
-          templates={templates}
+          templates={templateOptions}
           isAdminOrHr={isAdminOrHr}
         />
       )}
@@ -1057,7 +1081,7 @@ function ShiftSchedulingManagement() {
           editingAssignment={assignModal === "new" ? null : assignModal}
           employees={employees}
           departments={departments}
-          templates={templates}
+          templates={templateOptions}
           onClose={() => setAssignModal(null)}
           onSaved={async (msg) => {
             setAssignModal(null);
@@ -1129,7 +1153,7 @@ function ShiftSchedulingManagement() {
                   Shift Template
                   <select value={reqForm.shiftTemplateId} onChange={(e) => setReqForm({ ...reqForm, shiftTemplateId: e.target.value })} required>
                     <option value="">Select template...</option>
-                    {templates.map((t) => <option key={t.id} value={t.id}>{t.name}</option>)}
+                    {templateOptions.map((t) => <option key={t.id} value={t.id}>{t.name}</option>)}
                   </select>
                 </label>
                 <label>
