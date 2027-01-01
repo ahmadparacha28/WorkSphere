@@ -1,0 +1,66 @@
+@baseUrl = http://localhost:5172
+@token = replace-with-admin-or-hr-jwt
+@holidayId = 1
+
+### Get configured workweek
+GET {{baseUrl}}/api/settings/workweek
+Authorization: Bearer {{token}}
+
+### Update configured workweek
+PUT {{baseUrl}}/api/settings/workweek
+Authorization: Bearer {{token}}
+Content-Type: application/json
+
+{
+  "workingDays": ["Monday", "Tuesday", "Wednesday", "Thursday", "Friday"]
+}
+
+### List holidays for a year, month and type
+GET {{baseUrl}}/api/holidays?year=2027&month=12&holidayType=Public%20Holiday&page=1&pageSize=50
+Authorization: Bearer {{token}}
+
+### List holidays with search
+GET {{baseUrl}}/api/holidays?search=year&page=1&pageSize=20
+Authorization: Bearer {{token}}
+
+### Get calendar metadata for a month
+GET {{baseUrl}}/api/holidays/calendar?fromDate=2027-12-01&toDate=2027-12-31
+Authorization: Bearer {{token}}
+
+### Create a recurring full-day holiday
+POST {{baseUrl}}/api/holidays
+Authorization: Bearer {{token}}
+Content-Type: application/json
+
+{
+  "name": "Year End Holiday",
+  "description": "Organization-wide annual holiday.",
+  "date": "2027-12-25",
+  "holidayType": "Public Holiday",
+  "isHalfDay": false,
+  "isRecurring": true,
+  "departmentId": null
+}
+
+### Get a holiday
+GET {{baseUrl}}/api/holidays/{{holidayId}}
+Authorization: Bearer {{token}}
+
+### Update a holiday
+PUT {{baseUrl}}/api/holidays/{{holidayId}}
+Authorization: Bearer {{token}}
+Content-Type: application/json
+
+{
+  "name": "Year End Holiday",
+  "description": "Updated annual holiday details.",
+  "date": "2027-12-25",
+  "holidayType": "Company Holiday",
+  "isHalfDay": true,
+  "isRecurring": true,
+  "departmentId": null
+}
+
+### Delete a holiday (Admin/HR only)
+DELETE {{baseUrl}}/api/holidays/{{holidayId}}
+Authorization: Bearer {{token}}

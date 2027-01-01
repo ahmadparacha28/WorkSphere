@@ -13,13 +13,16 @@ public sealed class ShiftAttendanceService : IShiftAttendanceService
 
     private readonly AppDbContext _context;
     private readonly ShiftSchedulingOptions _options;
+    private readonly IWorkCalendarService _workCalendar;
 
     public ShiftAttendanceService(
         AppDbContext context,
-        IOptions<ShiftSchedulingOptions> options)
+        IOptions<ShiftSchedulingOptions> options,
+        IWorkCalendarService workCalendar)
     {
         _context = context;
         _options = options.Value;
+        _workCalendar = workCalendar;
     }
 
     public async Task<ShiftAssignment?> GetActiveShiftForDateAsync(
@@ -45,7 +48,9 @@ public sealed class ShiftAttendanceService : IShiftAttendanceService
         TimeSpan fallbackGracePeriod,
         CancellationToken cancellationToken = default)
     {
-        var localCheckIn = ShiftSchedulingTimeHelper.ToLocalTime(utcCheckIn, _options.TimeZoneId);
+        var timeZone = await _workCalendar.GetOrganizationTimeZoneAsync(cancellationToken);
+        var utc = DateTime.SpecifyKind(utcCheckIn, DateTimeKind.Utc);
+        var localCheckIn = TimeZoneInfo.ConvertTimeFromUtc(utc, timeZone);
         var shift = await GetActiveShiftForDateAsync(employeeId, localDate, cancellationToken);
 
         if (shift != null)

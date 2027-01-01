@@ -4,6 +4,7 @@ using Microsoft.EntityFrameworkCore;
 using WorkSphere.Api.Data;
 using WorkSphere.Api.DTOs;
 using WorkSphere.Api.Models;
+using WorkSphere.Api.Services;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Identity;
 
@@ -16,13 +17,16 @@ public class EmployeeController : ControllerBase
 {
     private readonly AppDbContext _context;
     private readonly UserManager<ApplicationUser> _userManager;
+    private readonly NotificationService _notifications;
 
     public EmployeeController(
         AppDbContext context,
-        UserManager<ApplicationUser> userManager)
+        UserManager<ApplicationUser> userManager,
+        NotificationService notifications)
     {
         _context = context;
         _userManager = userManager;
+        _notifications = notifications;
     }
 
     // GET: api/Employee
@@ -187,6 +191,12 @@ public class EmployeeController : ControllerBase
         _context.Employees.Add(employee);
         await _context.SaveChangesAsync();
 
+        await _notifications.PublishDashboardEventAsync(["Admin", "HR"], "employees", "Employee", "Created");
+        await _notifications.PublishActivityEventAsync(
+            ["Admin", "HR"], NotificationCategories.General, "Created", "Employee",
+            $"New employee record added: {employee.FirstName} {employee.LastName}.",
+            User.Identity?.Name);
+
         return CreatedAtAction(
             nameof(GetEmployee),
             new { id = employee.Id },
@@ -235,6 +245,16 @@ public class EmployeeController : ControllerBase
 
         if (!result.Succeeded)
             return BadRequest(result.Errors);
+
+        await _notifications.CreateForUserAsync(
+            user.Id,
+            "Account Linked",
+            "Your login account has been linked to your WorkSphere employee record.",
+            "Security",
+            priority: NotificationPriority.High,
+            relatedEntityType: "ApplicationUser",
+            relatedEntityId: user.Id,
+            category: NotificationCategories.Security);
 
         return Ok(new
         {

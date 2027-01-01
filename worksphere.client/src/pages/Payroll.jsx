@@ -63,7 +63,6 @@ function Payroll() {
   const [saving, setSaving] = useState(false);
 
   const [payingId, setPayingId] = useState(null);
-  const [paymentMethod, setPaymentMethod] = useState("Bank Transfer");
 
   const [payslip, setPayslip] = useState(null);
 

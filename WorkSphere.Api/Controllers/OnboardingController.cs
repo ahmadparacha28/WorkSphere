@@ -4,6 +4,7 @@ using Microsoft.EntityFrameworkCore;
 using WorkSphere.Api.Data;
 using WorkSphere.Api.DTOs;
 using WorkSphere.Api.Models;
+using WorkSphere.Api.Services;
 
 namespace WorkSphere.Api.Controllers
 {
@@ -13,10 +14,14 @@ namespace WorkSphere.Api.Controllers
     public class OnboardingController : ControllerBase
     {
         private readonly AppDbContext _context;
+        private readonly NotificationService _notifications;
 
-        public OnboardingController(AppDbContext context)
+        public OnboardingController(
+            AppDbContext context,
+            NotificationService notifications)
         {
             _context = context;
+            _notifications = notifications;
         }
 
         // GET: api/Onboarding
@@ -129,6 +134,16 @@ namespace WorkSphere.Api.Controllers
             _context.EmployeeOnboardings.Add(onboarding);
             await _context.SaveChangesAsync();
 
+            await _notifications.CreateForEmployeeAsync(
+                onboarding.EmployeeId,
+                "Onboarding Started",
+                "Your employee onboarding process has been initiated.",
+                "Onboarding",
+                relatedEntityType: "EmployeeOnboarding",
+                relatedEntityId: onboarding.Id.ToString(),
+                category: NotificationCategories.Onboarding);
+            await _notifications.PublishDashboardEventAsync(["Admin", "HR"], "onboarding", "EmployeeOnboarding", "Created");
+
             return CreatedAtAction(
                 nameof(GetById),
                 new { id = onboarding.Id },
@@ -171,6 +186,15 @@ namespace WorkSphere.Api.Controllers
             onboarding.ProgressPercentage = CalculateProgress(onboarding.Tasks);
 
             await _context.SaveChangesAsync();
+
+            await _notifications.CreateForEmployeeAsync(
+                onboarding.EmployeeId,
+                "New Onboarding Task",
+                $"Onboarding task '{task.Title}' has been added.",
+                "Onboarding",
+                relatedEntityType: "OnboardingTask",
+                relatedEntityId: task.Id.ToString(),
+                category: NotificationCategories.Onboarding);
 
             return Ok(new
             {
@@ -225,6 +249,27 @@ namespace WorkSphere.Api.Controllers
             }
 
             await _context.SaveChangesAsync();
+
+            if (onboarding.Status == "Completed")
+            {
+                await _notifications.CreateForRolesAsync(
+                    ["Admin", "HR"],
+                    "Onboarding Completed",
+                    $"Onboarding #{onboarding.Id} has been completed.",
+                    "Onboarding",
+                    relatedEntityType: "EmployeeOnboarding",
+                    relatedEntityId: onboarding.Id.ToString(),
+                    category: NotificationCategories.Onboarding);
+                await _notifications.CreateForEmployeeAsync(
+                    onboarding.EmployeeId,
+                    "Onboarding Completed",
+                    "Congratulations! Your onboarding checklist is complete.",
+                    "Onboarding",
+                    relatedEntityType: "EmployeeOnboarding",
+                    relatedEntityId: onboarding.Id.ToString(),
+                    category: NotificationCategories.Onboarding);
+            }
+            await _notifications.PublishDashboardEventAsync(["Admin", "HR"], "onboarding", "OnboardingTask", task.Status);
 
            return Ok(new
 {

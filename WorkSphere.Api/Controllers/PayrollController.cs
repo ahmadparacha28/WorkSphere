@@ -4,6 +4,7 @@ using Microsoft.EntityFrameworkCore;
 using WorkSphere.Api.Data;
 using WorkSphere.Api.DTOs;
 using WorkSphere.Api.Models;
+using WorkSphere.Api.Services;
 
 namespace WorkSphere.Api.Controllers;
 
@@ -13,10 +14,14 @@ namespace WorkSphere.Api.Controllers;
 public class PayrollController : ControllerBase
 {
     private readonly AppDbContext _context;
+    private readonly NotificationService _notifications;
 
-    public PayrollController(AppDbContext context)
+    public PayrollController(
+        AppDbContext context,
+        NotificationService notifications)
     {
         _context = context;
+        _notifications = notifications;
     }
 
     private static decimal Money(decimal value)
@@ -224,6 +229,27 @@ public class PayrollController : ControllerBase
 
         await transaction.CommitAsync();
 
+        if (newRecords.Count > 0)
+        {
+            foreach (var rec in newRecords)
+            {
+                await _notifications.CreateForEmployeeAsync(
+                    rec.EmployeeId,
+                    "Payslip Available",
+                    $"Your payroll record for {dto.Month:D2}/{dto.Year} has been generated.",
+                    "Payroll",
+                    relatedEntityType: "Payroll",
+                    relatedEntityId: rec.Id.ToString(),
+                    category: NotificationCategories.Payroll);
+            }
+
+            await _notifications.PublishDashboardEventAsync(["Admin", "HR", "Finance"], "payroll", "Payroll", "Generated");
+            await _notifications.PublishActivityEventAsync(
+                ["Admin", "HR", "Finance"], NotificationCategories.Payroll, "Created", "Payroll",
+                $"Generated {newRecords.Count} payroll record(s) for {dto.Month:D2}/{dto.Year}.",
+                User.Identity?.Name);
+        }
+
         return Ok(new
         {
             message = newRecords.Count > 0
@@ -283,6 +309,16 @@ public class PayrollController : ControllerBase
 
         await _context.SaveChangesAsync();
 
+        await _notifications.CreateForEmployeeAsync(
+            payroll.EmployeeId,
+            "Payroll Record Updated",
+            $"Your payroll record for {payroll.Month:D2}/{payroll.Year} has been updated.",
+            "Payroll",
+            relatedEntityType: "Payroll",
+            relatedEntityId: payroll.Id.ToString(),
+            category: NotificationCategories.Payroll);
+        await _notifications.PublishDashboardEventAsync(["Admin", "HR", "Finance"], "payroll", "Payroll", "Updated");
+
         var updated = await _context.Payrolls
             .Include(p => p.Employee)
             .ThenInclude(e => e!.Department)
@@ -319,6 +355,17 @@ public class PayrollController : ControllerBase
         payroll.UpdatedAt = DateTime.UtcNow;
 
         await _context.SaveChangesAsync();
+
+        await _notifications.CreateForEmployeeAsync(
+            payroll.EmployeeId,
+            "Salary Payment Completed",
+            $"Your salary for {payroll.Month:D2}/{payroll.Year} has been marked as paid.",
+            "Payroll",
+            priority: NotificationPriority.High,
+            relatedEntityType: "Payroll",
+            relatedEntityId: payroll.Id.ToString(),
+            category: NotificationCategories.Payroll);
+        await _notifications.PublishDashboardEventAsync(["Admin", "HR", "Finance"], "payroll", "Payroll", "Paid");
 
         return Ok(new
         {

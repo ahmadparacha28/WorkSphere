@@ -11,8 +11,6 @@ import {
   Eye,
   CheckCircle,
   XCircle,
-  Clock,
-  MapPin,
   Search,
   Download
 } from "lucide-react";

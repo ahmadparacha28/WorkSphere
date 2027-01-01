@@ -687,6 +687,7 @@ function ShiftSchedulingManagement() {
             shifts={rosterData?.assignments || []}
             onSelectShift={setSelectedShift}
             showEmployeeName
+            departmentId={rosterDept || undefined}
           />
         </>
       )}

@@ -5,10 +5,10 @@ import {
   Building2,
   Clock,
   CheckCircle,
-  XCircle,
   RefreshCw,
   CalendarDays,
-  AlertCircle
+  AlertCircle,
+  Activity
 } from "lucide-react";
 
 import {
@@ -26,6 +26,8 @@ import {
 } from "recharts";
 
 import api from "../services/api";
+import { notificationService } from "../services/notificationService";
+import { useNotifications } from "../context/NotificationContext";
 import "./Dashboard.css";
 
 const COLORS = ["#f59e0b", "#16a36a", "#e05252"];
@@ -41,6 +43,8 @@ function Dashboard() {
 
   const [departmentData, setDepartmentData] = useState([]);
   const [recentLeaves, setRecentLeaves] = useState([]);
+  const [recentActivities, setRecentActivities] = useState([]);
+  const { subscribeDashboard, subscribeActivity } = useNotifications();
 
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
@@ -127,6 +131,13 @@ function Dashboard() {
 
       setRecentLeaves(sortedLeaves.slice(0, 5));
 
+      try {
+        const actRes = await notificationService.getActivityFeed({ page: 1, pageSize: 6 });
+        setRecentActivities(Array.isArray(actRes.data?.data) ? actRes.data.data : []);
+      } catch {
+        setRecentActivities([]);
+      }
+
       if (results.every((result) => result.status === "rejected")) {
         setError("Unable to load dashboard data. Please check your API connection.");
       } else if (results.some((result) => result.status === "rejected")) {
@@ -144,6 +155,24 @@ function Dashboard() {
   useEffect(() => {
     loadDashboard();
   }, [loadDashboard]);
+
+  // Real-time debounced refresh from SignalR DashboardUpdated / ActivityUpdated events
+  useEffect(() => {
+    let timer = null;
+    const scheduleRefresh = () => {
+      if (timer) clearTimeout(timer);
+      timer = setTimeout(() => {
+        loadDashboard();
+      }, 600);
+    };
+    const unsubDash = subscribeDashboard(scheduleRefresh);
+    const unsubAct = subscribeActivity(scheduleRefresh);
+    return () => {
+      if (timer) clearTimeout(timer);
+      unsubDash();
+      unsubAct();
+    };
+  }, [subscribeDashboard, subscribeActivity, loadDashboard]);
 
   const leaveChartData = [
     { name: "Pending", value: stats.pendingLeaves },
@@ -409,6 +438,41 @@ function Dashboard() {
         )}
 
       </div>
+
+      {/* Real-Time Workforce Activity Feed */}
+      {recentActivities.length > 0 && (
+        <div className="dashboard-panel dashboard-recent-panel">
+          <div className="dashboard-panel-heading">
+            <div>
+              <h3>Recent Workforce Activity</h3>
+              <p>Live organizational events</p>
+            </div>
+            <Activity size={20} />
+          </div>
+          <div className="dashboard-recent-table-wrapper">
+            <table className="dashboard-recent-table">
+              <thead>
+                <tr>
+                  <th>Activity</th>
+                  <th>Category</th>
+                  <th>Actor</th>
+                  <th>Time</th>
+                </tr>
+              </thead>
+              <tbody>
+                {recentActivities.map((item) => (
+                  <tr key={item.id}>
+                    <td><strong>{item.description}</strong></td>
+                    <td>{item.category}</td>
+                    <td>{item.actorName || "System"}</td>
+                    <td>{formatDate(item.createdAt)}</td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+        </div>
+      )}
 
     </div>
   );

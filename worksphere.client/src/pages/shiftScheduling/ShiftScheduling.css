@@ -581,6 +581,52 @@
   background: #f5f3ff;
 }
 
+.shift-calendar-cell.calendar-weekly-off {
+  box-shadow: inset 0 3px 0 #94a3b8;
+}
+
+.shift-calendar-cell.calendar-holiday {
+  background-color: #fff7f7;
+}
+
+.shift-calendar-cell.calendar-weekly-off.calendar-holiday {
+  background: linear-gradient(135deg, #f8fafc 0 50%, #fff1f2 50% 100%);
+}
+
+.shift-calendar-day-status,
+.shift-calendar-holiday,
+.shift-calendar-status {
+  display: block;
+  width: fit-content;
+  max-width: 100%;
+  overflow: hidden;
+  border-radius: 5px;
+  padding: 3px 5px;
+  font-size: 9px;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.shift-calendar-day-status,
+.shift-calendar-status.weekly-off {
+  background: #e2e8f0;
+  color: #475569;
+}
+
+.shift-calendar-holiday,
+.shift-calendar-status.holiday {
+  background: #ffe4e6;
+  color: #9f1239;
+}
+
+.shift-calendar-error {
+  padding: 9px 14px;
+  color: #b42318;
+  background: #fff1f2;
+  border-bottom: 1px solid #fecdd3;
+  font-size: 12px;
+}
+
 .shift-calendar-date {
   font-size: 11px;
   font-weight: 700;

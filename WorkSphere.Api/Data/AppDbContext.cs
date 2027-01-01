@@ -22,6 +22,9 @@ namespace WorkSphere.Api.Data
         }
 
         public DbSet<AuditLog> AuditLogs { get; set; }
+        public DbSet<CompanySettings> CompanySettings { get; set; }
+        public DbSet<WorkWeekSettings> WorkWeekSettings { get; set; }
+        public DbSet<Holiday> Holidays { get; set; }
 
         // Employee Management
         public DbSet<Employee> Employees { get; set; }
@@ -32,6 +35,8 @@ namespace WorkSphere.Api.Data
 
         // Notifications
         public DbSet<Notification> Notifications { get; set; }
+        public DbSet<NotificationPreference> NotificationPreferences { get; set; }
+        public DbSet<NotificationOutboxMessage> NotificationOutboxMessages { get; set; }
 
         // Attendance Management
         public DbSet<Attendance> Attendances { get; set; }
@@ -74,6 +79,54 @@ namespace WorkSphere.Api.Data
         {
             base.OnModelCreating(modelBuilder);
 
+            modelBuilder.Entity<CompanySettings>(entity =>
+            {
+                entity.HasKey(settings => settings.Id);
+                entity.Property(settings => settings.Id).ValueGeneratedNever();
+                entity.Property(settings => settings.CompanyName).HasMaxLength(200).IsRequired();
+                entity.Property(settings => settings.Description).HasMaxLength(1000);
+                entity.Property(settings => settings.LogoFileName).HasMaxLength(260);
+                entity.Property(settings => settings.OfficialEmail).HasMaxLength(320);
+                entity.Property(settings => settings.PhoneNumber).HasMaxLength(50);
+                entity.Property(settings => settings.Website).HasMaxLength(500);
+                entity.Property(settings => settings.Address).HasMaxLength(500);
+                entity.Property(settings => settings.City).HasMaxLength(100);
+                entity.Property(settings => settings.StateOrProvince).HasMaxLength(100);
+                entity.Property(settings => settings.PostalCode).HasMaxLength(20);
+                entity.Property(settings => settings.Country).HasMaxLength(100);
+                entity.Property(settings => settings.TimeZone).HasMaxLength(100);
+                entity.Property(settings => settings.DefaultCurrency).HasMaxLength(10);
+                entity.Property(settings => settings.DateFormat).HasMaxLength(30);
+                entity.Property(settings => settings.TimeFormat).HasMaxLength(30);
+                entity.Property(settings => settings.UpdatedByUserId).HasMaxLength(450);
+                entity.Property(settings => settings.RowVersion).IsRowVersion();
+                entity.HasIndex(settings => settings.CompanyName);
+            });
+
+            modelBuilder.Entity<WorkWeekSettings>(entity =>
+            {
+                entity.HasKey(settings => settings.Id);
+                entity.Property(settings => settings.Id).ValueGeneratedNever();
+                entity.Property(settings => settings.UpdatedByUserId).HasMaxLength(450);
+                entity.Property(settings => settings.RowVersion).IsRowVersion();
+            });
+
+            modelBuilder.Entity<Holiday>(entity =>
+            {
+                entity.Property(holiday => holiday.Name).HasMaxLength(150).IsRequired();
+                entity.Property(holiday => holiday.Description).HasMaxLength(1000);
+                entity.Property(holiday => holiday.HolidayType).HasMaxLength(30).IsRequired();
+                entity.Property(holiday => holiday.CreatedByUserId).HasMaxLength(450);
+                entity.Property(holiday => holiday.UpdatedByUserId).HasMaxLength(450);
+                entity.Property(holiday => holiday.RowVersion).IsRowVersion();
+                entity.HasIndex(holiday => new { holiday.HolidayDate, holiday.DepartmentId });
+                entity.HasIndex(holiday => holiday.IsRecurring);
+                entity.HasOne(holiday => holiday.Department)
+                    .WithMany()
+                    .HasForeignKey(holiday => holiday.DepartmentId)
+                    .OnDelete(DeleteBehavior.Restrict);
+            });
+
             modelBuilder.Entity<AuditLog>(entity =>
             {
                 entity.HasKey(log => log.Id);
@@ -90,6 +143,10 @@ namespace WorkSphere.Api.Data
                 entity.HasIndex(log => log.EntityName);
                 entity.HasIndex(log => log.CreatedAt);
             });
+
+            modelBuilder.Entity<LeaveRequest>()
+                .Property(leave => leave.RequestedWorkingDays)
+                .HasPrecision(5, 2);
 
             // =========================================
             // APPLICATION USER CONFIGURATION
@@ -108,11 +165,34 @@ namespace WorkSphere.Api.Data
             // NOTIFICATION CONFIGURATION
             // =========================================
 
-            modelBuilder.Entity<Notification>()
-                .HasIndex(n => new { n.UserId, n.IsRead });
+            modelBuilder.Entity<Notification>(entity =>
+            {
+                entity.Property(n => n.UserId).HasMaxLength(450).IsRequired();
+                entity.Property(n => n.Category).HasMaxLength(40).IsRequired().HasDefaultValue(NotificationCategories.General);
+                entity.Property(n => n.Priority).HasDefaultValue(NotificationPriority.Normal);
+                entity.Property(n => n.RelatedEntityType).HasMaxLength(80);
+                entity.Property(n => n.RelatedEntityId).HasMaxLength(100);
+                entity.HasIndex(n => new { n.UserId, n.IsRead });
+                entity.HasIndex(n => new { n.UserId, n.CreatedAt });
+                entity.HasIndex(n => new { n.Category, n.CreatedAt });
+                entity.HasIndex(n => n.CreatedAt);
+            });
 
-            modelBuilder.Entity<Notification>()
-                .HasIndex(n => n.CreatedAt);
+            modelBuilder.Entity<NotificationPreference>(entity =>
+            {
+                entity.Property(p => p.UserId).HasMaxLength(450).IsRequired();
+                entity.Property(p => p.Category).HasMaxLength(40).IsRequired();
+                entity.HasIndex(p => new { p.UserId, p.Category }).IsUnique();
+            });
+
+            modelBuilder.Entity<NotificationOutboxMessage>(entity =>
+            {
+                entity.Property(o => o.EventType).HasMaxLength(80).IsRequired();
+                entity.Property(o => o.TargetType).HasMaxLength(20).IsRequired();
+                entity.Property(o => o.TargetValue).HasMaxLength(450).IsRequired();
+                entity.Property(o => o.LastError).HasMaxLength(1000);
+                entity.HasIndex(o => new { o.ProcessedAt, o.Attempts, o.CreatedAt });
+            });
 
             // =========================================
             // ATTENDANCE CONFIGURATION
@@ -659,6 +739,9 @@ namespace WorkSphere.Api.Data
                 .Where(entry =>
                     entry.Entity is not AuditLog &&
                     entry.Entity is not ApplicationUser &&
+                    entry.Entity is not Notification &&
+                    entry.Entity is not NotificationPreference &&
+                    entry.Entity is not NotificationOutboxMessage &&
                     entry.Metadata.ClrType.Namespace == typeof(Employee).Namespace &&
                     entry.State is EntityState.Added
                         or EntityState.Modified
@@ -788,6 +871,9 @@ namespace WorkSphere.Api.Data
                 nameof(EmployeeAvailability) => "Employee availability",
                 nameof(OvertimeRecord) => "Overtime record",
                 nameof(StaffingRequirement) => "Staffing requirement",
+                nameof(Models.CompanySettings) => "Company profile",
+                nameof(Models.WorkWeekSettings) => "Workweek settings",
+                nameof(Holiday) => "Holiday",
                 _ => entityName
             };
 
@@ -863,6 +949,9 @@ namespace WorkSphere.Api.Data
                 nameof(EmployeeAvailability) => [nameof(EmployeeAvailability.EmployeeId), nameof(EmployeeAvailability.DayOfWeek), nameof(EmployeeAvailability.SpecificDate), nameof(EmployeeAvailability.AvailableFrom), nameof(EmployeeAvailability.AvailableUntil), nameof(EmployeeAvailability.IsAvailable), nameof(EmployeeAvailability.EffectiveFrom), nameof(EmployeeAvailability.EffectiveUntil)],
                 nameof(OvertimeRecord) => [nameof(OvertimeRecord.EmployeeId), nameof(OvertimeRecord.ShiftAssignmentId), nameof(OvertimeRecord.AttendanceId), nameof(OvertimeRecord.RegularHours), nameof(OvertimeRecord.OvertimeHours), nameof(OvertimeRecord.ApprovalStatus), nameof(OvertimeRecord.ReviewComments)],
                 nameof(StaffingRequirement) => [nameof(StaffingRequirement.DepartmentId), nameof(StaffingRequirement.ShiftTemplateId), nameof(StaffingRequirement.RequiredEmployeeCount), nameof(StaffingRequirement.EffectiveFrom), nameof(StaffingRequirement.EffectiveUntil), nameof(StaffingRequirement.IsActive)],
+                nameof(Models.CompanySettings) => [nameof(Models.CompanySettings.CompanyName), nameof(Models.CompanySettings.Description), nameof(Models.CompanySettings.OfficialEmail), nameof(Models.CompanySettings.PhoneNumber), nameof(Models.CompanySettings.Website), nameof(Models.CompanySettings.Address), nameof(Models.CompanySettings.City), nameof(Models.CompanySettings.StateOrProvince), nameof(Models.CompanySettings.PostalCode), nameof(Models.CompanySettings.Country), nameof(Models.CompanySettings.TimeZone), nameof(Models.CompanySettings.DefaultCurrency), nameof(Models.CompanySettings.DateFormat), nameof(Models.CompanySettings.TimeFormat)],
+                nameof(Models.WorkWeekSettings) => [nameof(Models.WorkWeekSettings.WorkingDaysMask)],
+                nameof(Holiday) => [nameof(Holiday.Name), nameof(Holiday.Description), nameof(Holiday.HolidayDate), nameof(Holiday.HolidayType), nameof(Holiday.IsHalfDay), nameof(Holiday.IsRecurring), nameof(Holiday.DepartmentId)],
                 _ => []
             };
 

@@ -19,20 +19,23 @@ public class AttendanceController : ControllerBase
 {
     private readonly AppDbContext _context;
     private readonly IShiftAttendanceService _shiftAttendance;
+    private readonly NotificationService _notifications;
     private readonly ShiftSchedulingOptions _schedulingOptions;
+    private readonly IWorkCalendarService _workCalendar;
 
     public AttendanceController(
         AppDbContext context,
         IShiftAttendanceService shiftAttendance,
-        IOptions<ShiftSchedulingOptions> schedulingOptions)
+        NotificationService notifications,
+        IOptions<ShiftSchedulingOptions> schedulingOptions,
+        IWorkCalendarService workCalendar)
     {
         _context = context;
         _shiftAttendance = shiftAttendance;
+        _notifications = notifications;
         _schedulingOptions = schedulingOptions.Value;
+        _workCalendar = workCalendar;
     }
-
-    private static readonly TimeZoneInfo PakistanTimeZone =
-        TimeZoneInfo.FindSystemTimeZoneById("Pakistan Standard Time");
 
     private static readonly TimeSpan ShiftStart = new(9, 0, 0);
     private static readonly TimeSpan GracePeriod = TimeSpan.FromMinutes(10);
@@ -54,21 +57,10 @@ public class AttendanceController : ControllerBase
         }
     }
 
-    private static DateTime GetPakistanTime()
+    private static string GetAttendanceStatus(DateTime checkIn, TimeZoneInfo timeZone)
     {
-        return TimeZoneInfo.ConvertTimeFromUtc(
-            DateTime.UtcNow, PakistanTimeZone);
-    }
-
-    private static DateTime GetPakistanTime(DateTime utcDateTime)
-    {
-        var utc = DateTime.SpecifyKind(utcDateTime, DateTimeKind.Utc);
-        return TimeZoneInfo.ConvertTimeFromUtc(utc, PakistanTimeZone);
-    }
-
-    private static string GetAttendanceStatus(DateTime checkIn)
-    {
-        var localCheckIn = GetPakistanTime(checkIn);
+        var utc = DateTime.SpecifyKind(checkIn, DateTimeKind.Utc);
+        var localCheckIn = TimeZoneInfo.ConvertTimeFromUtc(utc, timeZone);
         var allowedTime = ShiftStart + GracePeriod;
 
         return localCheckIn.TimeOfDay > allowedTime
@@ -362,18 +354,22 @@ public class AttendanceController : ControllerBase
 
     // POST: api/Attendance/check-in
     [HttpPost("check-in")]
-    public async Task<IActionResult> CheckIn(AttendanceCheckInDto dto)
+    public async Task<IActionResult> CheckIn(
+        AttendanceCheckInDto dto,
+        CancellationToken cancellationToken)
     {
         if (!CurrentEmployeeId.HasValue)
             return Forbid();
 
         var employeeId = CurrentEmployeeId.Value;
-        var today = GetPakistanTime().Date;
         var utcNow = DateTime.UtcNow;
+        var today = (await _workCalendar.GetOrganizationDateAsync(
+            utcNow, cancellationToken)).ToDateTime(TimeOnly.MinValue);
 
         var existing = await _context.Attendances
             .FirstOrDefaultAsync(a =>
-                a.EmployeeId == employeeId && a.Date == today);
+                a.EmployeeId == employeeId && a.Date == today,
+                cancellationToken);
 
         if (existing != null)
             return BadRequest("You have already checked in today.");
@@ -383,7 +379,8 @@ public class AttendanceController : ControllerBase
             today,
             utcNow,
             ShiftStart,
-            GracePeriod);
+            GracePeriod,
+            cancellationToken);
 
         var attendance = new Attendance
         {
@@ -395,9 +392,10 @@ public class AttendanceController : ControllerBase
         };
 
         _context.Attendances.Add(attendance);
-        await _context.SaveChangesAsync();
+        await _context.SaveChangesAsync(cancellationToken);
 
-        await _shiftAttendance.MarkShiftInProgressIfScheduledAsync(employeeId, today);
+        await _shiftAttendance.MarkShiftInProgressIfScheduledAsync(
+            employeeId, today, cancellationToken);
 
         return Ok(new
         {
@@ -413,14 +411,15 @@ public class AttendanceController : ControllerBase
 
     // PUT: api/Attendance/check-out
     [HttpPut("check-out")]
-    public async Task<IActionResult> CheckOut()
+    public async Task<IActionResult> CheckOut(CancellationToken cancellationToken)
     {
         if (!CurrentEmployeeId.HasValue)
             return Forbid();
 
         var employeeId = CurrentEmployeeId.Value;
-        var today = GetPakistanTime().Date;
         var utcNow = DateTime.UtcNow;
+        var today = (await _workCalendar.GetOrganizationDateAsync(
+            utcNow, cancellationToken)).ToDateTime(TimeOnly.MinValue);
 
         var attendance = await _context.Attendances
             .FirstOrDefaultAsync(a =>
@@ -479,7 +478,8 @@ public class AttendanceController : ControllerBase
         if (!IsManager)
             return Forbid();
 
-        var today = GetPakistanTime().Date;
+        var today = (await _workCalendar.GetOrganizationDateAsync(
+            DateTime.UtcNow, HttpContext.RequestAborted)).ToDateTime(TimeOnly.MinValue);
 
         var records = await _context.Attendances
             .Where(a => a.Date == today)
@@ -503,7 +503,8 @@ public class AttendanceController : ControllerBase
     [HttpPost]
     [Authorize(Roles = "Admin,HR")]
     public async Task<IActionResult> CreateAttendance(
-        AttendanceUpdateDto dto)
+        AttendanceUpdateDto dto,
+        CancellationToken cancellationToken)
     {
         if (!IsValidStatus(dto.Status))
             return BadRequest("Invalid attendance status.");
@@ -527,7 +528,10 @@ public class AttendanceController : ControllerBase
         var status = dto.Status;
 
         if (status == "Present" && dto.CheckIn.HasValue)
-            status = GetAttendanceStatus(dto.CheckIn.Value);
+        {
+            var timeZone = await _workCalendar.GetOrganizationTimeZoneAsync(cancellationToken);
+            status = GetAttendanceStatus(dto.CheckIn.Value, timeZone);
+        }
 
         var attendance = new Attendance
         {
@@ -542,6 +546,20 @@ public class AttendanceController : ControllerBase
         _context.Attendances.Add(attendance);
         await _context.SaveChangesAsync();
 
+        await _notifications.PublishDashboardEventAsync(["Admin", "HR"], "attendance", "Attendance", "Created");
+        if (string.Equals(status, "Absent", StringComparison.OrdinalIgnoreCase))
+        {
+            await _notifications.CreateForEmployeeAsync(
+                dto.EmployeeId,
+                "Attendance Marked Absent",
+                $"Your attendance on {date:yyyy-MM-dd} was marked as Absent.",
+                "Attendance",
+                priority: NotificationPriority.High,
+                relatedEntityType: "Attendance",
+                relatedEntityId: attendance.Id.ToString(),
+                category: NotificationCategories.Attendance);
+        }
+
         return Ok(new
         {
             Message = "Attendance record created successfully.",
@@ -555,7 +573,8 @@ public class AttendanceController : ControllerBase
     [Authorize(Roles = "Admin,HR")]
     public async Task<IActionResult> UpdateAttendance(
         int id,
-        AttendanceUpdateDto dto)
+        AttendanceUpdateDto dto,
+        CancellationToken cancellationToken)
     {
         if (!IsValidStatus(dto.Status))
             return BadRequest("Invalid attendance status.");
@@ -586,7 +605,10 @@ public class AttendanceController : ControllerBase
         var status = dto.Status;
 
         if (status == "Present" && dto.CheckIn.HasValue)
-            status = GetAttendanceStatus(dto.CheckIn.Value);
+        {
+            var timeZone = await _workCalendar.GetOrganizationTimeZoneAsync(cancellationToken);
+            status = GetAttendanceStatus(dto.CheckIn.Value, timeZone);
+        }
 
         attendance.EmployeeId = dto.EmployeeId;
         attendance.Date = date;
@@ -627,22 +649,25 @@ public class AttendanceController : ControllerBase
     [HttpPost("mark-absent")]
     [Authorize(Roles = "Admin,HR")]
     public async Task<IActionResult> MarkAbsent(
-        [FromQuery] DateTime? date)
+        [FromQuery] DateTime? date,
+        CancellationToken cancellationToken)
     {
-        var selectedDate = date?.Date ?? GetPakistanTime().Date;
+        var today = (await _workCalendar.GetOrganizationDateAsync(
+            DateTime.UtcNow, cancellationToken)).ToDateTime(TimeOnly.MinValue);
+        var selectedDate = date?.Date ?? today;
 
-        if (selectedDate > GetPakistanTime().Date)
+        if (selectedDate > today)
             return BadRequest(
                 "You cannot mark employees absent for a future date.");
 
         var employees = await _context.Employees
-            .Select(e => e.Id)
-            .ToListAsync();
+            .Select(e => new { e.Id, e.DepartmentId })
+            .ToListAsync(cancellationToken);
 
         var existingIds = (await _context.Attendances
             .Where(a => a.Date == selectedDate)
             .Select(a => a.EmployeeId)
-            .ToListAsync()).ToHashSet();
+            .ToListAsync(cancellationToken)).ToHashSet();
 
         var approvedLeaveIds = (await _context.LeaveRequests
             .Where(l =>
@@ -650,36 +675,44 @@ public class AttendanceController : ControllerBase
                 l.StartDate <= selectedDate &&
                 l.EndDate >= selectedDate)
             .Select(l => l.EmployeeId)
-            .ToListAsync()).ToHashSet();
+            .ToListAsync(cancellationToken)).ToHashSet();
 
         var shiftsForDate = await _context.ShiftAssignments
             .Where(s =>
-                s.ShiftDate == selectedDate &&
+                s.ShiftDate >= selectedDate &&
+                s.ShiftDate < selectedDate.AddDays(1) &&
                 s.Status != ShiftAssignmentStatus.Cancelled)
-            .ToListAsync();
+            .ToListAsync(cancellationToken);
 
         var hasAnyShifts = shiftsForDate.Count > 0;
-        var nowLocal = GetPakistanTime();
+        var companyTimeZone = await _workCalendar.GetOrganizationTimeZoneAsync(cancellationToken);
+        var nowLocal = TimeZoneInfo.ConvertTimeFromUtc(DateTime.UtcNow, companyTimeZone);
         var shiftLookup = shiftsForDate
             .GroupBy(s => s.EmployeeId)
             .ToDictionary(g => g.Key, g => g.OrderByDescending(x => x.ScheduledEnd).First());
+        var workingDepartments = new Dictionary<int, bool>();
+        foreach (var departmentId in employees.Select(employee => employee.DepartmentId).Distinct())
+        {
+            workingDepartments[departmentId] = await _workCalendar.IsWorkingDayAsync(
+                DateOnly.FromDateTime(selectedDate), departmentId, cancellationToken);
+        }
 
         var absentRecords = employees
-            .Where(id => !existingIds.Contains(id))
-            .Where(id => !approvedLeaveIds.Contains(id))
-            .Where(id =>
+            .Where(employee => !existingIds.Contains(employee.Id))
+            .Where(employee => !approvedLeaveIds.Contains(employee.Id))
+            .Where(employee =>
             {
                 if (!hasAnyShifts)
-                    return true; // Preserve legacy behavior when no shifts are scheduled
+                    return workingDepartments[employee.DepartmentId];
 
-                if (!shiftLookup.TryGetValue(id, out var shift))
+                if (!shiftLookup.TryGetValue(employee.Id, out var shift))
                     return false; // Rest day — not scheduled
 
                 return nowLocal > shift.ScheduledEnd; // Do not mark absent before shift window ends
             })
-            .Select(id => new Attendance
+            .Select(employee => new Attendance
             {
-                EmployeeId = id,
+                EmployeeId = employee.Id,
                 Date = selectedDate,
                 Status = "Absent",
                 Notes = "Automatically marked absent by Admin/HR."
@@ -690,7 +723,7 @@ public class AttendanceController : ControllerBase
         {
             return Ok(new
             {
-                Message = "All employees already have attendance records for this date.",
+                Message = "No employees were eligible to be marked absent for this date.",
                 Date = selectedDate,
                 AbsentCount = 0
             });
@@ -698,6 +731,16 @@ public class AttendanceController : ControllerBase
 
         _context.Attendances.AddRange(absentRecords);
         await _context.SaveChangesAsync();
+
+        await _notifications.CreateForRolesAsync(
+            ["Admin", "HR"],
+            "Attendance Absence Summary",
+            $"{absentRecords.Count} employee(s) were marked Absent for {selectedDate:yyyy-MM-dd}.",
+            "Attendance",
+            priority: NotificationPriority.High,
+            relatedEntityType: "Attendance",
+            category: NotificationCategories.Attendance);
+        await _notifications.PublishDashboardEventAsync(["Admin", "HR"], "attendance", "Attendance", "MarkAbsent");
 
         return Ok(new
         {

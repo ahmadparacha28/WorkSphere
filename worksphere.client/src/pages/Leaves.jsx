@@ -8,8 +8,7 @@ import {
   Check,
   X,
   Trash2,
-  Clock,
-  Users
+  Clock
 } from "lucide-react";
 
 import api from "../services/api";
@@ -223,7 +222,7 @@ const loadData = useCallback(async () => {
       setError("");
       setNotice("");
 
-      await api.post("/Leave", {
+      const response = await api.post("/Leave", {
         employeeId: Number(form.employeeId),
         leaveType: form.leaveType,
         startDate: form.startDate,
@@ -233,7 +232,12 @@ const loadData = useCallback(async () => {
 
       setModalOpen(false);
       setForm(emptyForm);
-      setNotice("Leave request created successfully.");
+      const requestedWorkingDays = response.data?.requestedWorkingDays;
+      setNotice(
+        requestedWorkingDays == null
+          ? "Leave request created successfully."
+          : `Leave request created for ${requestedWorkingDays} working day(s).`
+      );
 
       await loadData();
     } catch (err) {
@@ -452,6 +456,7 @@ const loadData = useCallback(async () => {
                   <th>Employee</th>
                   <th>Leave Type</th>
                   <th>Dates</th>
+                  <th>Working Days</th>
                   <th>Reason</th>
                   <th>Status</th>
                   <th>Actions</th>
@@ -484,6 +489,8 @@ const loadData = useCallback(async () => {
                         <span>to {formatDate(leave.endDate)}</span>
                       </div>
                     </td>
+
+                    <td>{leave.requestedWorkingDays ?? "—"}</td>
 
                     <td>
                       <span className="leave-reason" title={leave.reason}>

@@ -4,6 +4,7 @@ using Microsoft.EntityFrameworkCore;
 using WorkSphere.Api.Data;
 using WorkSphere.Api.DTOs;
 using WorkSphere.Api.Models;
+using WorkSphere.Api.Services;
 
 namespace WorkSphere.Api.Controllers
 {
@@ -13,10 +14,14 @@ namespace WorkSphere.Api.Controllers
     public class OffboardingController : ControllerBase
     {
         private readonly AppDbContext _context;
+        private readonly NotificationService _notifications;
 
-        public OffboardingController(AppDbContext context)
+        public OffboardingController(
+            AppDbContext context,
+            NotificationService notifications)
         {
             _context = context;
+            _notifications = notifications;
         }
 
         // GET: api/Offboarding
@@ -137,6 +142,17 @@ namespace WorkSphere.Api.Controllers
             _context.EmployeeOffboardings.Add(offboarding);
             await _context.SaveChangesAsync();
 
+            await _notifications.CreateForRolesAsync(
+                ["Admin", "HR"],
+                "Offboarding Initiated",
+                $"Offboarding initiated for {employee.FirstName} {employee.LastName}.",
+                "Onboarding",
+                priority: NotificationPriority.High,
+                relatedEntityType: "EmployeeOffboarding",
+                relatedEntityId: offboarding.Id.ToString(),
+                category: NotificationCategories.Onboarding);
+            await _notifications.PublishDashboardEventAsync(["Admin", "HR"], "offboarding", "EmployeeOffboarding", "Created");
+
             return CreatedAtAction(
                 nameof(GetById),
                 new { id = offboarding.Id },
@@ -174,6 +190,15 @@ namespace WorkSphere.Api.Controllers
 
             _context.OffboardingTasks.Add(task);
             await _context.SaveChangesAsync();
+
+            await _notifications.CreateForEmployeeAsync(
+                offboarding.EmployeeId,
+                "Clearance Task Assigned",
+                $"Offboarding clearance task '{task.Title}' has been assigned.",
+                "Onboarding",
+                relatedEntityType: "OffboardingTask",
+                relatedEntityId: task.Id.ToString(),
+                category: NotificationCategories.Onboarding);
 
             return Ok(new
             {
@@ -224,6 +249,19 @@ namespace WorkSphere.Api.Controllers
             }
 
             await _context.SaveChangesAsync();
+
+            if (offboarding.Status == "Completed")
+            {
+                await _notifications.CreateForRolesAsync(
+                    ["Admin", "HR"],
+                    "Offboarding Completed",
+                    $"All clearance tasks for offboarding #{offboarding.Id} are complete.",
+                    "Onboarding",
+                    relatedEntityType: "EmployeeOffboarding",
+                    relatedEntityId: offboarding.Id.ToString(),
+                    category: NotificationCategories.Onboarding);
+            }
+            await _notifications.PublishDashboardEventAsync(["Admin", "HR"], "offboarding", "OffboardingTask", task.Status);
 
            return Ok(new
 {

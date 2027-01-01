@@ -79,11 +79,15 @@ The application is built using **ASP.NET Core Web API, React, Entity Framework C
 - Track clearance tasks and asset returns.
 - Record exit interview notes.
 
-### 12. Notifications
-- Notifications for leave submissions.
-- Notifications for leave decisions.
-- Unread notification counter.
-- Mark individual or all notifications as read.
+### 12. Real-Time Notifications & Communication System
+- Deliver instant in-app notifications via authenticated ASP.NET Core SignalR (`/hubs/notifications`) with automatic reconnection and JWT validation.
+- Enforce server-side user, role, and department group isolation to prevent cross-user notification leakage.
+- Persist notifications with categories, priorities, related entity metadata, read timestamps, and a transactional outbox dispatcher for reliable retry.
+- Integrate live events across Leave, Attendance, Payroll, Performance, Recruitment, Onboarding/Offboarding, Expenses, Shift Scheduling, and Account Linking.
+- Provide a real-time notification bell, toast alerts, and a full Notification Center with filtering, search, pagination, and bulk mark-as-read.
+- Support customizable in-app and optional browser notification preferences while keeping security alerts mandatory.
+- Display a live workforce activity feed and debounced real-time dashboard updates.
+- Note: SignalR notifications require an active browser connection (closed-browser Web Push is not configured); missed alerts remain stored in the Inbox.
 
 ### 13. Advanced Audit Logs
 - Record successful authentication events and persisted changes across HR modules.
@@ -113,6 +117,7 @@ The application is built using **ASP.NET Core Web API, React, Entity Framework C
 - Track and approve overtime hours with a read-only payroll reference summary.
 - Generate scheduling, coverage, attendance comparison, and overtime reports with CSV export.
 - Integrate scheduling notifications and audit history with existing WorkSphere services.
+
 
 ## Screenshots
 

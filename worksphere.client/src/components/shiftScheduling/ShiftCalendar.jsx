@@ -1,5 +1,7 @@
+import { useEffect, useMemo, useState } from "react";
 import { ChevronLeft, ChevronRight, AlertTriangle } from "lucide-react";
 import { addDays, dateKey, formatTime, getWeekStartMonday, toDateInput } from "./shiftUtils";
+import { workCalendarService } from "../../services/workCalendarService";
 
 const DAY_HEADERS = ["Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun"];
 
@@ -11,8 +13,11 @@ function ShiftCalendar({
   shifts = [],
   onSelectShift,
   showEmployeeName = true,
-  allowDaily = true
+  allowDaily = true,
+  departmentId
 }) {
+  const [calendarDays, setCalendarDays] = useState([]);
+  const [calendarError, setCalendarError] = useState("");
   const anchor = new Date(`${anchorDate}T00:00:00`);
   const todayStr = toDateInput(new Date());
 
@@ -69,6 +74,33 @@ function ShiftCalendar({
     });
   }
 
+  const calendarFrom = cells.length ? toDateInput(cells[0].date) : anchorDate;
+  const calendarTo = cells.length ? toDateInput(cells[cells.length - 1].date) : anchorDate;
+  const calendarLookup = useMemo(
+    () => Object.fromEntries(calendarDays.map(day => [day.date, day])),
+    [calendarDays]
+  );
+
+  useEffect(() => {
+    let active = true;
+    workCalendarService.getCalendarDays({
+      fromDate: calendarFrom,
+      toDate: calendarTo,
+      departmentId: departmentId || undefined
+    })
+      .then(response => {
+        if (!active) return;
+        setCalendarDays(response.data);
+        setCalendarError("");
+      })
+      .catch(error => {
+        if (active) {
+          setCalendarError(error.response?.data?.message || "Calendar information could not be loaded.");
+        }
+      });
+    return () => { active = false; };
+  }, [calendarFrom, calendarTo, departmentId]);
+
   return (
     <div className="shift-panel">
       <div className="shift-calendar-toolbar">
@@ -112,8 +144,18 @@ function ShiftCalendar({
         </div>
       </div>
 
+      {calendarError && <div className="shift-calendar-error" role="alert">{calendarError}</div>}
+
       {view === "daily" ? (
         <div style={{ padding: 16, display: "grid", gap: 8 }}>
+          {calendarLookup[toDateInput(anchor)]?.isWeeklyOff && (
+            <div className="shift-calendar-status weekly-off">Weekly off</div>
+          )}
+          {(calendarLookup[toDateInput(anchor)]?.holidays || []).map(holiday => (
+            <div className="shift-calendar-status holiday" key={holiday.id}>
+              {holiday.name} · {holiday.holidayType}{holiday.isHalfDay ? " · Half day" : ""}
+            </div>
+          ))}
           {(byDate[toDateInput(anchor)] || []).length === 0 ? (
             <div className="shift-empty">No shifts scheduled for this day.</div>
           ) : (
@@ -149,17 +191,24 @@ function ShiftCalendar({
           {cells.map(({ date, inMonth }) => {
             const key = toDateInput(date);
             const dayShifts = byDate[key] || [];
+            const calendarDay = calendarLookup[key];
             const isToday = key === todayStr;
 
             return (
               <div
                 key={key}
-                className={`shift-calendar-cell ${!inMonth ? "muted" : ""} ${isToday ? "today" : ""}`}
+                className={`shift-calendar-cell ${!inMonth ? "muted" : ""} ${isToday ? "today" : ""} ${calendarDay?.isWeeklyOff ? "calendar-weekly-off" : ""} ${calendarDay?.holidays?.length ? "calendar-holiday" : ""}`}
               >
                 <div className="shift-calendar-date">
                   <span>{date.getDate()}</span>
                   {dayShifts.length > 0 && <small>{dayShifts.length}</small>}
                 </div>
+                {calendarDay?.isWeeklyOff && <small className="shift-calendar-day-status">Weekly off</small>}
+                {calendarDay?.holidays?.slice(0, 1).map(holiday => (
+                  <small className="shift-calendar-holiday" key={holiday.id}>
+                    {holiday.name}{holiday.isHalfDay ? " · Half day" : ""}
+                  </small>
+                ))}
                 {dayShifts.map((shift) => {
                   const hasConflict = Boolean(shift.conflictDetails);
                   const statusClass = shift.status?.toLowerCase();

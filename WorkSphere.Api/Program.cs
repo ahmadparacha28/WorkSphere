@@ -7,6 +7,7 @@ using Microsoft.IdentityModel.Tokens;
 using Microsoft.OpenApi;
 using WorkSphere.Api.Configuration;
 using WorkSphere.Api.Data;
+using WorkSphere.Api.Hubs;
 using WorkSphere.Api.Models;
 using WorkSphere.Api.Services;
 
@@ -75,9 +76,27 @@ builder.Services
                 Encoding.UTF8.GetBytes(jwtKey)),
             ClockSkew = TimeSpan.Zero
         };
+
+        options.Events = new JwtBearerEvents
+        {
+            OnMessageReceived = context =>
+            {
+                var accessToken = context.Request.Query["access_token"];
+                var path = context.HttpContext.Request.Path;
+
+                if (!string.IsNullOrEmpty(accessToken) &&
+                    path.StartsWithSegments("/hubs/notifications"))
+                {
+                    context.Token = accessToken;
+                }
+
+                return Task.CompletedTask;
+            }
+        };
     });
 
 builder.Services.AddAuthorization();
+builder.Services.AddSignalR();
 
 builder.Services.AddCors(options =>
 {
@@ -86,13 +105,16 @@ builder.Services.AddCors(options =>
         policy
             .WithOrigins("http://localhost:5173")
             .AllowAnyHeader()
-            .AllowAnyMethod();
+            .AllowAnyMethod()
+            .AllowCredentials();
     });
 });
 
 builder.Services.Configure<ShiftSchedulingOptions>(
     builder.Configuration.GetSection(ShiftSchedulingOptions.SectionName));
+builder.Services.AddScoped<INotificationRealtimeDispatcher, NotificationRealtimeDispatcher>();
 builder.Services.AddScoped<NotificationService>();
+builder.Services.AddHostedService<NotificationOutboxDispatcher>();
 builder.Services.AddScoped<IAuditLogService, AuditLogService>();
 builder.Services.AddScoped<IExpenseWorkflowService, ExpenseWorkflowService>();
 builder.Services.AddScoped<IShiftTemplateService, ShiftTemplateService>();
@@ -105,6 +127,8 @@ builder.Services.AddScoped<IShiftAttendanceService, ShiftAttendanceService>();
 builder.Services.AddScoped<IShiftOvertimeService, ShiftOvertimeService>();
 builder.Services.AddScoped<IShiftNotificationService, ShiftNotificationService>();
 builder.Services.AddScoped<IShiftReportService, ShiftReportService>();
+builder.Services.AddScoped<ICompanySettingsService, CompanySettingsService>();
+builder.Services.AddScoped<IWorkCalendarService, WorkCalendarService>();
 
 var app = builder.Build();
 
@@ -194,5 +218,6 @@ app.UseAuthentication();
 app.UseAuthorization();
 
 app.MapControllers();
+app.MapHub<NotificationHub>("/hubs/notifications");
 
 app.Run();

@@ -984,6 +984,19 @@ public class ExpenseController : ControllerBase
                 $"/expenses/{expense.Id}");
         }
 
+        await _notifications.PublishDashboardEventAsync(
+            ["Admin", "HR", "Finance"],
+            "expenses",
+            "Expense",
+            decision == ExpenseApprovalDecision.Approved ? "Approved" : "Rejected");
+        await _notifications.PublishActivityEventAsync(
+            ["Admin", "HR", "Finance"],
+            NotificationCategories.Expenses,
+            decision == ExpenseApprovalDecision.Approved ? "Approved" : "Rejected",
+            "Expense",
+            $"Expense #{expense.Id} was {(decision == ExpenseApprovalDecision.Approved ? "approved" : "rejected")}.",
+            User.Identity?.Name);
+
         return Ok(new
         {
             message = decision == ExpenseApprovalDecision.Approved
@@ -1134,6 +1147,12 @@ public class ExpenseController : ControllerBase
                 : $"{expense.Employee?.FirstName} {expense.Employee?.LastName} submitted expense #{expense.Id}.",
             "Expense",
             $"/expenses/{expense.Id}");
+
+        await _notifications.PublishDashboardEventAsync(
+            ["Admin", "HR"],
+            "expenses",
+            "Expense",
+            wasResubmitted ? "Resubmitted" : "Submitted");
 
         return Ok(new { message = "Expense submitted successfully.", expenseId = expense.Id, status = expense.Status.ToString() });
     }

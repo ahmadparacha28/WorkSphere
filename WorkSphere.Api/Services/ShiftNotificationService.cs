@@ -22,14 +22,21 @@ public sealed class ShiftNotificationService : IShiftNotificationService
         _logger = logger;
     }
 
-    public Task NotifyShiftAssignedAsync(ShiftAssignmentResponseDto a, CancellationToken cancellationToken = default) =>
-        SafeNotifyEmployeeAsync(
+    public async Task NotifyShiftAssignedAsync(ShiftAssignmentResponseDto a, CancellationToken cancellationToken = default)
+    {
+        await SafeNotifyEmployeeAsync(
             a.EmployeeId,
             "New Shift Assigned",
             $"You have been assigned {a.ShiftTemplateName ?? "a shift"} on {a.ShiftDate:yyyy-MM-dd} ({a.ScheduledStart:HH:mm}–{a.ScheduledEnd:HH:mm}).",
             "Shift",
             "/my-shifts",
             cancellationToken);
+
+        await _notificationService.PublishDashboardEventAsync(ReviewerRoles, "shifts", "ShiftAssignment", "Assigned");
+        await _notificationService.PublishActivityEventAsync(
+            ReviewerRoles, "Shifts", "Created", "ShiftAssignment",
+            $"Shift assigned for {a.EmployeeName} on {a.ShiftDate:yyyy-MM-dd}.");
+    }
 
     public async Task NotifyBulkShiftsAssignedAsync(
         IReadOnlyCollection<ShiftAssignmentResponseDto> assignments,
@@ -88,6 +95,8 @@ public sealed class ShiftNotificationService : IShiftNotificationService
             "ShiftSwap",
             "/shift-scheduling",
             cancellationToken);
+
+        await _notificationService.PublishDashboardEventAsync(ReviewerRoles, "shifts", "ShiftSwapRequest", "Created");
     }
 
     public async Task NotifySwapPeerRespondedAsync(ShiftSwapRequestResponseDto r, bool accepted, CancellationToken cancellationToken = default)

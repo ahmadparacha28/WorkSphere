@@ -5,6 +5,7 @@ using Microsoft.EntityFrameworkCore;
 using WorkSphere.Api.Data;
 using WorkSphere.Api.DTOs;
 using WorkSphere.Api.Models;
+using WorkSphere.Api.Services;
 
 namespace WorkSphere.Api.Controllers
 {
@@ -14,10 +15,14 @@ namespace WorkSphere.Api.Controllers
     public class JobInterviewController : ControllerBase
     {
         private readonly AppDbContext _context;
+        private readonly NotificationService _notifications;
 
-        public JobInterviewController(AppDbContext context)
+        public JobInterviewController(
+            AppDbContext context,
+            NotificationService notifications)
         {
             _context = context;
+            _notifications = notifications;
         }
 
         // =========================================
@@ -190,6 +195,16 @@ namespace WorkSphere.Api.Controllers
 
             await _context.SaveChangesAsync();
 
+            await _notifications.CreateForRolesAsync(
+                ["Admin", "HR"],
+                "Interview Scheduled",
+                $"Interview scheduled for {application.CandidateName} on {interview.ScheduledAt:yyyy-MM-dd HH:mm}.",
+                "Recruitment",
+                relatedEntityType: "JobInterview",
+                relatedEntityId: interview.Id.ToString(),
+                category: NotificationCategories.Recruitment);
+            await _notifications.PublishDashboardEventAsync(["Admin", "HR"], "recruitment", "JobInterview", "Scheduled");
+
             return Ok(new
             {
                 message = "Interview scheduled successfully.",
@@ -290,6 +305,19 @@ namespace WorkSphere.Api.Controllers
             interview.Status = newStatus;
 
             await _context.SaveChangesAsync();
+
+            await _notifications.PublishDashboardEventAsync(["Admin", "HR"], "recruitment", "JobInterview", newStatus);
+            if (newStatus == "Cancelled")
+            {
+                await _notifications.CreateForRolesAsync(
+                    ["Admin", "HR"],
+                    "Interview Cancelled",
+                    $"Interview #{interview.Id} has been cancelled.",
+                    "Recruitment",
+                    relatedEntityType: "JobInterview",
+                    relatedEntityId: interview.Id.ToString(),
+                    category: NotificationCategories.Recruitment);
+            }
 
             return Ok(new
             {

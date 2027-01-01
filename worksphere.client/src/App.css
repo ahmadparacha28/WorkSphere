@@ -926,6 +926,14 @@ td {
   font-weight: bold;
 }
 
+.ws-brand-icon img {
+  width: 100%;
+  height: 100%;
+  object-fit: contain;
+  border-radius: 8px;
+  background: #fff;
+}
+
 .ws-brand h2 {
   margin: 0;
   font-size: 19px;

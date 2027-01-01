@@ -5,60 +5,79 @@ import {
   CheckCheck,
   Trash2,
   X,
-  RefreshCw
+  RefreshCw,
+  ArrowRight
 } from "lucide-react";
 
-import api from "../services/api";
+import { maskNotificationMessage, notificationService } from "../services/notificationService";
+import { useNotifications } from "../context/NotificationContext";
 import "./NotificationBell.css";
 
-function NotificationBell() {
+function formatRelativeTime(value) {
+  if (!value) return "";
+  const diffSeconds = Math.floor((Date.now() - new Date(value).getTime()) / 1000);
+  if (diffSeconds < 60) return "Just now";
+  const mins = Math.floor(diffSeconds / 60);
+  if (mins < 60) return `${mins}m ago`;
+  const hours = Math.floor(mins / 60);
+  if (hours < 24) return `${hours}h ago`;
+  const days = Math.floor(hours / 24);
+  if (days < 7) return `${days}d ago`;
+  return new Date(value).toLocaleDateString("en-GB", {
+    day: "2-digit",
+    month: "short"
+  });
+}
+
+function NotificationBell({ onViewAll }) {
+  const {
+    connectionState,
+    unreadCount,
+    setUnreadCount,
+    refreshUnreadCount,
+    subscribeNotifications
+  } = useNotifications();
+
   const [open, setOpen] = useState(false);
   const [notifications, setNotifications] = useState([]);
-  const [unreadCount, setUnreadCount] = useState(0);
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState("");
-
-  const loadUnreadCount = useCallback(async () => {
-    try {
-      const response = await api.get("/Notification/unread-count");
-      setUnreadCount(response.data.unreadCount ?? 0);
-    } catch (err) {
-      console.error("Unable to load unread notifications:", err);
-    }
-  }, []);
 
   const loadNotifications = useCallback(async () => {
     try {
       setLoading(true);
       setError("");
 
-      const response = await api.get("/Notification");
-
-      setNotifications(
-        Array.isArray(response.data) ? response.data : []
-      );
-
-      await loadUnreadCount();
+      const response = await notificationService.getNotifications({
+        page: 1,
+        pageSize: 12
+      });
+      const list = Array.isArray(response.data)
+        ? response.data
+        : response.data?.data || [];
+      setNotifications(list);
+      await refreshUnreadCount();
     } catch (err) {
       console.error("Unable to load notifications:", err);
       setError("Unable to load notifications.");
     } finally {
       setLoading(false);
     }
-  }, [loadUnreadCount]);
+  }, [refreshUnreadCount]);
 
   useEffect(() => {
-    loadUnreadCount();
-
-    const interval = setInterval(loadUnreadCount, 30000);
-
-    return () => clearInterval(interval);
-  }, [loadUnreadCount]);
+    const unsubscribe = subscribeNotifications((incoming) => {
+      setNotifications((prev) => {
+        if (prev.some((n) => n.id === incoming.id)) return prev;
+        return [incoming, ...prev].slice(0, 12);
+      });
+    });
+    return unsubscribe;
+  }, [subscribeNotifications]);
 
   const toggleDropdown = () => {
     const nextState = !open;
     setOpen(nextState);
-
     if (nextState) {
       loadNotifications();
     }
@@ -66,66 +85,41 @@ function NotificationBell() {
 
   const markAsRead = async (id) => {
     try {
-      await api.put(`/Notification/${id}/read`);
-
+      await notificationService.markAsRead(id);
       setNotifications((previous) =>
         previous.map((item) =>
           item.id === id ? { ...item, isRead: true } : item
         )
       );
-
       setUnreadCount((previous) => Math.max(0, previous - 1));
-    } catch (err) {
-      console.error("Unable to mark notification as read:", err);
+    } catch {
       setError("Unable to update notification.");
     }
   };
 
   const markAllAsRead = async () => {
     try {
-      await api.put("/Notification/read-all");
-
+      await notificationService.markAllAsRead();
       setNotifications((previous) =>
         previous.map((item) => ({ ...item, isRead: true }))
       );
-
       setUnreadCount(0);
-    } catch (err) {
-      console.error("Unable to mark all as read:", err);
+    } catch {
       setError("Unable to update notifications.");
     }
   };
 
   const deleteNotification = async (id) => {
-    const notification = notifications.find(
-      (item) => item.id === id
-    );
-
+    const notification = notifications.find((item) => item.id === id);
     try {
-      await api.delete(`/Notification/${id}`);
-
-      setNotifications((previous) =>
-        previous.filter((item) => item.id !== id)
-      );
-
+      await notificationService.deleteNotification(id);
+      setNotifications((previous) => previous.filter((item) => item.id !== id));
       if (notification && !notification.isRead) {
         setUnreadCount((previous) => Math.max(0, previous - 1));
       }
-    } catch (err) {
-      console.error("Unable to delete notification:", err);
+    } catch {
       setError("Unable to delete notification.");
     }
-  };
-
-  const formatDate = (date) => {
-    if (!date) return "";
-
-    return new Date(date).toLocaleString("en-GB", {
-      day: "2-digit",
-      month: "short",
-      hour: "2-digit",
-      minute: "2-digit"
-    });
   };
 
   return (
@@ -134,8 +128,9 @@ function NotificationBell() {
         type="button"
         className="notification-trigger"
         onClick={toggleDropdown}
-        aria-label="Notifications"
+        aria-label={`Notifications (${unreadCount} unread, ${connectionState})`}
         aria-expanded={open}
+        title={`Live status: ${connectionState}`}
       >
         <Bell size={20} />
 
@@ -144,6 +139,10 @@ function NotificationBell() {
             {unreadCount > 99 ? "99+" : unreadCount}
           </span>
         )}
+        <span
+          className={`notif-live-dot ${connectionState}`}
+          aria-hidden="true"
+        />
       </button>
 
       {open && (
@@ -158,7 +157,7 @@ function NotificationBell() {
               <div>
                 <h3>Notifications</h3>
                 <span>
-                  {unreadCount} unread
+                  {unreadCount} unread · {connectionState}
                 </span>
               </div>
 
@@ -186,7 +185,7 @@ function NotificationBell() {
             {error && (
               <div className="notification-error">
                 {error}
-                <button onClick={() => setError("")}>×</button>
+                <button type="button" onClick={() => setError("")}>×</button>
               </div>
             )}
 
@@ -205,23 +204,29 @@ function NotificationBell() {
                 notifications.map((item) => (
                   <div
                     key={item.id}
-                    className={`notification-item ${
-                      item.isRead ? "read" : "unread"
-                    }`}
+                    className={`notification-item ${item.isRead ? "read" : "unread"}`}
                   >
                     <div className="notification-item-content">
                       <div className="notification-item-title">
                         <strong>{item.title}</strong>
+                        {!item.isRead && <span className="notification-unread-dot" />}
+                      </div>
 
-                        {!item.isRead && (
-                          <span className="notification-unread-dot" />
+                      <div className="notification-item-badges">
+                        {item.category && (
+                          <span className="notification-mini-cat">{item.category}</span>
+                        )}
+                        {item.priority && item.priority !== "Normal" && (
+                          <span className={`notification-mini-pri ${item.priority.toLowerCase()}`}>
+                            {item.priority}
+                          </span>
                         )}
                       </div>
 
-                      <p>{item.message}</p>
+                      <p>{maskNotificationMessage(item)}</p>
 
                       <span className="notification-date">
-                        {formatDate(item.createdAt)}
+                        {formatRelativeTime(item.createdAt)}
                       </span>
                     </div>
 
@@ -249,15 +254,30 @@ function NotificationBell() {
               )}
             </div>
 
-            <button
-              type="button"
-              className="notification-refresh"
-              onClick={loadNotifications}
-              disabled={loading}
-            >
-              <RefreshCw size={14} />
-              Refresh notifications
-            </button>
+            <div className="notification-footer-bar">
+              <button
+                type="button"
+                className="notification-refresh"
+                onClick={loadNotifications}
+                disabled={loading}
+              >
+                <RefreshCw size={14} />
+                Refresh
+              </button>
+
+              {onViewAll && (
+                <button
+                  type="button"
+                  className="notification-view-all"
+                  onClick={() => {
+                    setOpen(false);
+                    onViewAll();
+                  }}
+                >
+                  View all <ArrowRight size={14} />
+                </button>
+              )}
+            </div>
           </div>
         </>
       )}

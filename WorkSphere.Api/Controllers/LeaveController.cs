@@ -16,13 +16,16 @@ public class LeaveController : ControllerBase
 {
     private readonly AppDbContext _context;
     private readonly NotificationService _notificationService;
+    private readonly IWorkCalendarService _workCalendar;
 
     public LeaveController(
         AppDbContext context,
-        NotificationService notificationService)
+        NotificationService notificationService,
+        IWorkCalendarService workCalendar)
     {
         _context = context;
         _notificationService = notificationService;
+        _workCalendar = workCalendar;
     }
 
     private bool IsManager =>
@@ -55,6 +58,7 @@ public class LeaveController : ControllerBase
                 l.EndDate,
                 l.Reason,
                 l.Status,
+                l.RequestedWorkingDays,
                 l.CreatedAt
             })
             .OrderByDescending(l => l.CreatedAt)
@@ -81,6 +85,7 @@ public class LeaveController : ControllerBase
                 l.EndDate,
                 l.Reason,
                 l.Status,
+                l.RequestedWorkingDays,
                 l.CreatedAt
             })
             .FirstOrDefaultAsync();
@@ -119,6 +124,7 @@ public class LeaveController : ControllerBase
                 l.EndDate,
                 l.Reason,
                 l.Status,
+                l.RequestedWorkingDays,
                 l.CreatedAt
             })
             .ToListAsync();
@@ -129,7 +135,8 @@ public class LeaveController : ControllerBase
     // POST: api/Leave
     [HttpPost]
     public async Task<IActionResult> CreateLeaveRequest(
-        LeaveRequestDto dto)
+        LeaveRequestDto dto,
+        CancellationToken cancellationToken)
     {
         int employeeId;
 
@@ -157,6 +164,13 @@ public class LeaveController : ControllerBase
         if (employee == null)
             return BadRequest("Invalid employee ID.");
 
+        var requestedWorkingDays = await _workCalendar.CountWorkingDaysAsync(
+            DateOnly.FromDateTime(dto.StartDate.Date),
+            DateOnly.FromDateTime(dto.EndDate.Date),
+            employee.DepartmentId,
+            employee.Id,
+            cancellationToken);
+
         var leave = new LeaveRequest
         {
             EmployeeId = employeeId,
@@ -165,7 +179,9 @@ public class LeaveController : ControllerBase
             EndDate = dto.EndDate,
             Reason = dto.Reason,
             Status = "Pending",
-            CreatedAt = DateTime.UtcNow
+            CreatedAt = DateTime.UtcNow,
+            RequestedWorkingDays = requestedWorkingDays,
+            CalendarCalculatedAt = DateTimeOffset.UtcNow
         };
 
         _context.LeaveRequests.Add(leave);
@@ -178,9 +194,17 @@ public class LeaveController : ControllerBase
                 new[] { "Admin", "HR" },
                 "New Leave Request",
                 $"{employee.FirstName} {employee.LastName} submitted a {leave.LeaveType} leave request.",
-                "Leave"
-            );
+                "Leave",
+                relatedEntityType: "LeaveRequest",
+                relatedEntityId: leave.Id.ToString(),
+                category: NotificationCategories.Leave);
         }
+
+        await _notificationService.PublishDashboardEventAsync(["Admin", "HR"], "leaves", "LeaveRequest", "Created");
+        await _notificationService.PublishActivityEventAsync(
+            ["Admin", "HR"], NotificationCategories.Leave, "Created", "LeaveRequest",
+            $"{employee.FirstName} {employee.LastName} submitted a {leave.LeaveType} request.",
+            $"{employee.FirstName} {employee.LastName}");
 
         return Ok(new
         {
@@ -190,6 +214,8 @@ public class LeaveController : ControllerBase
             leave.LeaveType,
             leave.StartDate,
             leave.EndDate,
+            leave.RequestedWorkingDays,
+            leave.CalendarCalculatedAt,
             leave.Status
         });
     }
@@ -223,9 +249,17 @@ public class LeaveController : ControllerBase
                 employeeUser.Id,
                 $"Leave Request {leave.Status}",
                 $"Your {leave.LeaveType} leave request has been {leave.Status.ToLower()}.",
-                "Leave"
-            );
+                "Leave",
+                relatedEntityType: "LeaveRequest",
+                relatedEntityId: leave.Id.ToString(),
+                category: NotificationCategories.Leave);
         }
+
+        await _notificationService.PublishDashboardEventAsync(["Admin", "HR"], "leaves", "LeaveRequest", leave.Status);
+        await _notificationService.PublishActivityEventAsync(
+            ["Admin", "HR"], NotificationCategories.Leave, leave.Status, "LeaveRequest",
+            $"Leave request #{leave.Id} {leave.Status.ToLowerInvariant()}.",
+            User.Identity?.Name);
 
         return Ok(new
         {
@@ -253,6 +287,19 @@ public class LeaveController : ControllerBase
 
         _context.LeaveRequests.Remove(leave);
         await _context.SaveChangesAsync();
+
+        if (!IsManager)
+        {
+            await _notificationService.CreateForRolesAsync(
+                ["Admin", "HR"],
+                "Leave Request Cancelled",
+                $"Pending {leave.LeaveType} leave request #{leave.Id} was cancelled.",
+                "Leave",
+                relatedEntityType: "LeaveRequest",
+                relatedEntityId: leave.Id.ToString(),
+                category: NotificationCategories.Leave);
+        }
+        await _notificationService.PublishDashboardEventAsync(["Admin", "HR"], "leaves", "LeaveRequest", "Cancelled");
 
         return Ok("Leave request deleted successfully.");
     }

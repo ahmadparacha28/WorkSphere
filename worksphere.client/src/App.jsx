@@ -18,7 +18,8 @@ import {
   UserRoundPlus,
   ClipboardList,
   ReceiptText,
-  CalendarClock
+  CalendarClock,
+  Bell
 } from "lucide-react";
 
 import { useAuth } from "./context/AuthContext";
@@ -40,6 +41,9 @@ import OnboardingOffboarding from "./pages/OnboardingOffboarding";
 import AuditLogs from "./pages/AuditLogs";
 import ExpenseManagement from "./pages/ExpenseManagement";
 import ShiftSchedulingManagement from "./pages/shiftScheduling/ShiftSchedulingManagement";
+import NotificationsCenter from "./pages/notifications/NotificationsCenter";
+import SettingsPage from "./pages/SettingsPage";
+import { useCompany } from "./context/CompanyContext";
 
 import "./App.css";
 
@@ -57,12 +61,14 @@ const navigation = [
   { name: "Recruitment Management", icon: BriefcaseBusiness },
   { name: "Onboarding & Offboarding", icon: UserRoundPlus },
   { name: "Expense Management", icon: ReceiptText },
+  { name: "Notifications", icon: Bell },
   { name: "Audit Logs", icon: ClipboardList },
   { name: "Settings", icon: Settings }
 ];
 
 function App() {
   const { user, logout } = useAuth();
+  const { company } = useCompany();
 
   const [activePage, setActivePage] = useState("Dashboard");
   const [sidebarOpen, setSidebarOpen] = useState(false);
@@ -87,6 +93,9 @@ function App() {
     !roles.some(role =>
       ["admin", "hr"].includes(role.toLowerCase())
     );
+  const canViewSettings = roles.some(role =>
+    ["admin", "hr", "finance"].includes(role.toLowerCase())
+  );
 
   // Employee self-service portal
   if (isEmployee) {
@@ -138,19 +147,14 @@ function App() {
       case "Expense Management":
         return <ExpenseManagement />;
 
+      case "Notifications":
+        return <NotificationsCenter />;
+
       case "Audit Logs":
         return canViewAuditLogs ? <AuditLogs /> : <Dashboard />;
 
       case "Settings":
-        return (
-          <div className="ws-placeholder">
-            <Settings size={35} />
-            <h2>Settings</h2>
-            <p>
-              Account and application settings will be added here.
-            </p>
-          </div>
-        );
+        return canViewSettings ? <SettingsPage /> : <Dashboard />;
 
       default:
         return <Dashboard />;
@@ -172,10 +176,19 @@ function App() {
         }`}
       >
         <div className="ws-brand">
-          <div className="ws-brand-icon">W</div>
+          <div className="ws-brand-icon">
+            {company?.logoUrl ? (
+              <img
+                src={`http://localhost:5172${company.logoUrl}`}
+                alt={company.companyName}
+              />
+            ) : (
+              (company?.companyName || "W").charAt(0).toUpperCase()
+            )}
+          </div>
 
           <div>
-            <h2>WorkSphere</h2>
+            <h2>{company?.companyName || "WorkSphere"}</h2>
             <span>Employee Management</span>
           </div>
 
@@ -193,6 +206,7 @@ function App() {
         <nav className="ws-navigation">
           {navigation
             .filter(item => item.name !== "Audit Logs" || canViewAuditLogs)
+            .filter(item => item.name !== "Settings" || canViewSettings)
             .map(item => {
               const Icon = item.icon;
 
@@ -258,7 +272,7 @@ function App() {
               <input placeholder="Search..." />
             </div>
 
-            <NotificationBell />
+            <NotificationBell onViewAll={() => setActivePage("Notifications")} />
 
             <div className="ws-top-avatar">{initials}</div>
           </div>

@@ -12,7 +12,8 @@ import {
   Trash2,
   Wallet,
   Award,
-  ReceiptText
+  ReceiptText,
+  Bell
 } from "lucide-react";
 
 import { useAuth } from "../context/AuthContext";
@@ -25,6 +26,7 @@ import EmployeePayslips from "./EmployeePayslips";
 import EmployeePerformance from "./EmployeePerformance";
 import EmployeeExpenses from "./EmployeeExpenses";
 import MyShifts from "./shiftScheduling/MyShifts";
+import NotificationsCenter from "./notifications/NotificationsCenter";
 
 const today = () => {
   const date = new Date();
@@ -282,7 +284,7 @@ function EmployeePortal() {
             </div>
           </div>
 
-          <NotificationBell />
+          <NotificationBell onViewAll={() => setActiveTab("Notifications")} />
 
           <button
             className="employee-portal-logout"
@@ -379,6 +381,18 @@ function EmployeePortal() {
           <UserCircle size={17} />
           My Profile
         </button>
+
+        <button
+          className={activeTab === "Notifications" ? "active" : ""}
+          onClick={() => {
+            setActiveTab("Notifications");
+            setError("");
+            setNotice("");
+          }}
+        >
+          <Bell size={17} />
+          Notifications
+        </button>
       </nav>
 
       <main className="employee-portal-content">
@@ -386,6 +400,10 @@ function EmployeePortal() {
         {/* Profile Page */}
         {activeTab === "Profile" && (
           <EmployeeProfile />
+        )}
+
+        {activeTab === "Notifications" && (
+          <NotificationsCenter />
         )}
 
         {activeTab === "Attendance" && (

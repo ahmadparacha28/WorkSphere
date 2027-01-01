@@ -6,6 +6,7 @@ using Microsoft.EntityFrameworkCore;
 using WorkSphere.Api.Data;
 using WorkSphere.Api.DTOs;
 using WorkSphere.Api.Models;
+using WorkSphere.Api.Services;
 
 namespace WorkSphere.Api.Controllers;
 
@@ -15,10 +16,14 @@ namespace WorkSphere.Api.Controllers;
 public class PerformanceController : ControllerBase
 {
     private readonly AppDbContext _context;
+    private readonly NotificationService _notifications;
 
-    public PerformanceController(AppDbContext context)
+    public PerformanceController(
+        AppDbContext context,
+        NotificationService notifications)
     {
         _context = context;
+        _notifications = notifications;
     }
 
     private string? GetReviewerId()
@@ -301,6 +306,11 @@ public class PerformanceController : ControllerBase
         _context.PerformanceReviews.Add(review);
         await _context.SaveChangesAsync();
 
+        await _notifications.PublishActivityEventAsync(
+            ["Admin", "HR"], NotificationCategories.Performance, "Created", "PerformanceReview",
+            $"Draft performance review created for cycle '{cycle.Name}'.",
+            User.Identity?.Name);
+
         return Ok(new
         {
             message = "Performance review created successfully.",
@@ -383,6 +393,17 @@ public class PerformanceController : ControllerBase
         review.UpdatedAt = DateTime.UtcNow;
 
         await _context.SaveChangesAsync();
+
+        await _notifications.CreateForEmployeeAsync(
+            review.EmployeeId,
+            "Performance Review Published",
+            $"Your performance review for '{review.PerformanceReviewCycle?.Name}' has been published.",
+            "Performance",
+            priority: NotificationPriority.High,
+            relatedEntityType: "PerformanceReview",
+            relatedEntityId: review.Id.ToString(),
+            category: NotificationCategories.Performance);
+        await _notifications.PublishDashboardEventAsync(["Admin", "HR"], "performance", "PerformanceReview", "Published");
 
         return Ok(new
         {

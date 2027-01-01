@@ -16,6 +16,10 @@ public class LeaveRequest
 
     public string Status { get; set; } = "Pending";
 
+    public decimal? RequestedWorkingDays { get; set; }
+
+    public DateTimeOffset? CalendarCalculatedAt { get; set; }
+
     public DateTime CreatedAt { get; set; } = DateTime.UtcNow;
 
     public Employee? Employee { get; set; }

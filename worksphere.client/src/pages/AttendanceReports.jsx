@@ -196,12 +196,6 @@ function AttendanceReports() {
     });
   };
 
-  const clearFilters = () => {
-    setEmployeeId("");
-    setDepartmentId("");
-    setSearch("");
-  };
-
   return (
     <div className="attendance-reports-page">
 

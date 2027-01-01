@@ -5,6 +5,7 @@ using Microsoft.EntityFrameworkCore;
 using WorkSphere.Api.Data;
 using WorkSphere.Api.DTOs;
 using WorkSphere.Api.Models;
+using WorkSphere.Api.Services;
 
 namespace WorkSphere.Api.Controllers
 {
@@ -13,10 +14,14 @@ namespace WorkSphere.Api.Controllers
     public class JobApplicationController : ControllerBase
     {
         private readonly AppDbContext _context;
+        private readonly NotificationService _notifications;
 
-        public JobApplicationController(AppDbContext context)
+        public JobApplicationController(
+            AppDbContext context,
+            NotificationService notifications)
         {
             _context = context;
+            _notifications = notifications;
         }
 
         // =========================================
@@ -87,6 +92,16 @@ namespace WorkSphere.Api.Controllers
             _context.JobApplications.Add(application);
 
             await _context.SaveChangesAsync();
+
+            await _notifications.CreateForRolesAsync(
+                ["Admin", "HR"],
+                "New Candidate Application",
+                $"A new application was submitted for '{vacancy.Title}'.",
+                "Recruitment",
+                relatedEntityType: "JobApplication",
+                relatedEntityId: application.Id.ToString(),
+                category: NotificationCategories.Recruitment);
+            await _notifications.PublishDashboardEventAsync(["Admin", "HR"], "recruitment", "JobApplication", "Created");
 
             return Ok(new
             {
@@ -279,6 +294,12 @@ namespace WorkSphere.Api.Controllers
             application.Status = newStatus;
 
             await _context.SaveChangesAsync();
+
+            await _notifications.PublishDashboardEventAsync(["Admin", "HR"], "recruitment", "JobApplication", newStatus);
+            await _notifications.PublishActivityEventAsync(
+                ["Admin", "HR"], NotificationCategories.Recruitment, "Updated", "JobApplication",
+                $"Application #{application.Id} moved to {newStatus}.",
+                User.Identity?.Name);
 
             return Ok(new
             {

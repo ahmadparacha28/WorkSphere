@@ -3,6 +3,14 @@ import { AlertTriangle, Eye } from "lucide-react";
 import { shiftSchedulingService } from "../../services/shiftSchedulingService";
 import { WEEKDAYS, formatDate, formatTime, getErrorMessage, toDateInput } from "./shiftUtils";
 
+const RECURRENCE_MAP = {
+  None: 0,
+  Daily: 1,
+  Weekdays: 2,
+  Weekly: 3,
+  CustomRange: 4
+};
+
 function ShiftAssignmentForm({
   editingAssignment,
   employees = [],
@@ -62,6 +70,17 @@ function ShiftAssignmentForm({
     );
   };
 
+  const buildBulkPayload = (trimNotes = false) => ({
+    departmentId: departmentId ? Number(departmentId) : null,
+    employeeIds: selectedEmployeeIds,
+    shiftTemplateId: Number(shiftTemplateId),
+    startDate: shiftDate,
+    endDate,
+    recurrenceType: RECURRENCE_MAP[recurrenceType] ?? 2,
+    daysOfWeek: recurrenceType === "Weekdays" ? daysOfWeek : [],
+    notes: trimNotes ? (notes.trim() || null) : notes
+  });
+
   const runPreviewOrCheck = async () => {
     setError("");
     setPreview(null);
@@ -78,16 +97,7 @@ function ShiftAssignmentForm({
           setError("Select a shift template.");
           return;
         }
-        const response = await shiftSchedulingService.previewBulkAssignments({
-          departmentId: departmentId ? Number(departmentId) : null,
-          employeeIds: selectedEmployeeIds,
-          shiftTemplateId: Number(shiftTemplateId),
-          startDate: shiftDate,
-          endDate,
-          recurrenceType: recurrenceType === "None" ? 0 : recurrenceType === "Daily" ? 1 : recurrenceType === "Weekdays" ? 2 : recurrenceType === "Weekly" ? 3 : 4,
-          daysOfWeek: recurrenceType === "Weekdays" ? daysOfWeek : [],
-          notes
-        });
+        const response = await shiftSchedulingService.previewBulkAssignments(buildBulkPayload(false));
         setPreview(response.data);
       } else {
         if (!employeeId || !shiftTemplateId) {
@@ -152,14 +162,7 @@ function ShiftAssignmentForm({
           return;
         }
         const res = await shiftSchedulingService.createBulkAssignments({
-          departmentId: departmentId ? Number(departmentId) : null,
-          employeeIds: selectedEmployeeIds,
-          shiftTemplateId: Number(shiftTemplateId),
-          startDate: shiftDate,
-          endDate,
-          recurrenceType: recurrenceType === "None" ? 0 : recurrenceType === "Daily" ? 1 : recurrenceType === "Weekdays" ? 2 : recurrenceType === "Weekly" ? 3 : 4,
-          daysOfWeek: recurrenceType === "Weekdays" ? daysOfWeek : [],
-          notes: notes.trim() || null,
+          ...buildBulkPayload(true),
           allowOverride,
           overrideReason: allowOverride ? overrideReason.trim() : null
         });
